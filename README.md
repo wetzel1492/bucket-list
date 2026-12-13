@@ -35,3 +35,10 @@ Not yet: My circle, groups, comments, photos, recommendations, Get ideas, travel
 New: My circle feed, groups, comments, "I've been here", "Add to my list", and owner recovery at `/recover` (uses the SETUP_CODE setting).
 The database tables are added automatically the first time the new version starts. No settings change.
 Your circle = people you invited, the person who invited you, and people in your groups. Friends of friends are never shown.
+
+## Stage 3 (photos and suggestions)
+
+Photos are stored in the folder named by the `UPLOAD_DIR` setting. If it is not set, photos stay switched off, so nothing is lost on the free plan.
+To turn photos on in Render: upgrade the web service to a paid plan, add a Disk (mount path `/var/data`), and add the setting `UPLOAD_DIR` = `/var/data/uploads`.
+Pictures are shrunk on the phone before upload (longest side 1600 pixels), which also removes where they were taken. Limit: 10 per destination.
+"Suggest to a friend" sends only the name, place and trip type. The other person decides whether to add it.

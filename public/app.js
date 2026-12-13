@@ -18,6 +18,54 @@
     if (t && t.hasAttribute && t.hasAttribute('data-auto') && t.form) t.form.submit();
   });
 
+  // Photo upload: shrink each picture on the phone (this also removes where it was taken), then send it.
+  var picker = document.getElementById('photo-input');
+  if (picker) {
+    var statusEl = document.getElementById('upload-status');
+    var say = function (t) { if (statusEl) statusEl.textContent = t; };
+    var MAX = 1600;
+    var shrink = function (file) {
+      return new Promise(function (resolve, reject) {
+        var draw = function (src, w, h) {
+          var k = Math.min(1, MAX / Math.max(w, h));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { b ? resolve(b) : reject(new Error('shrink')); }, 'image/jpeg', 0.82);
+        };
+        if (window.createImageBitmap) {
+          createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { draw(bm, bm.width, bm.height); }, function () { reject(new Error('read')); });
+        } else {
+          var img = new Image(); var u = URL.createObjectURL(file);
+          img.onload = function () { draw(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(u); };
+          img.onerror = function () { reject(new Error('read')); };
+          img.src = u;
+        }
+      });
+    };
+    picker.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(picker.files || []);
+      if (!files.length) return;
+      var done = 0, failed = [];
+      picker.disabled = true;
+      var next = function (i) {
+        if (i >= files.length) {
+          picker.disabled = false; picker.value = '';
+          if (done) window.location.reload(); else say(failed[0] || 'Nothing was added.');
+          return;
+        }
+        say('Adding photo ' + (i + 1) + ' of ' + files.length + '…');
+        shrink(files[i]).then(function (blob) {
+          return fetch(picker.getAttribute('data-upload'), { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-CSRF-Token': picker.getAttribute('data-csrf') }, body: blob, credentials: 'same-origin' });
+        }).then(function (r) {
+          if (r.ok) { done++; return; }
+          return r.json().then(function (j) { failed.push(j && j.error ? j.error : 'That photo could not be added.'); }, function () { failed.push('That photo could not be added.'); });
+        }).catch(function () { failed.push('A photo could not be read. Try a JPEG or PNG.'); }).then(function () { next(i + 1); });
+      };
+      next(0);
+    });
+  }
+
   // Copy and share buttons for invite links.
   var share = document.querySelector('[data-share]');
   if (share && navigator.share) share.hidden = false;

@@ -82,3 +82,12 @@ h3{font-size:16px;margin:0 0 8px}
 form.inline{display:inline-block;margin:0 6px 0 0}
 .invitation{padding:6px 0 10px;border-top:1px solid var(--line)}.invitation:first-of-type{border-top:0}
 .form .row{border-top:0}
+
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+@media(min-width:700px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.shot img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--line)}
+.shot form{margin:6px 0 0}
+label.btn{cursor:pointer}
+.shelf{border-color:var(--teal)}
+.suggestion{padding:8px 0;border-top:1px solid var(--line)}.suggestion:first-of-type{border-top:0}

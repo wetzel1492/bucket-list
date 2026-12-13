@@ -16,7 +16,8 @@ async function main() {
   const setupCode = process.env.SETUP_CODE || '';
   if (!setupCode) console.warn('SETUP_CODE is not set. First-time setup is disabled until you set it.');
   const publicUrl = process.env.PUBLIC_URL || '';
-  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER) });
+  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '' });
+  if (!process.env.UPLOAD_DIR) console.warn('UPLOAD_DIR is not set, so photo uploads are off. Set it to a persistent disk folder to turn them on.');
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log('Bucket List listening on ' + port));
   const stop = () => { app.close(() => db.close().finally(() => process.exit(0))); setTimeout(() => process.exit(0), 5000).unref(); };

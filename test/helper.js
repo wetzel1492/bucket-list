@@ -12,10 +12,10 @@ async function getDb() {
   return shared;
 }
 
-async function start() {
+async function start(opts = {}) {
   const db = await getDb();
   await db.query('TRUNCATE users, sessions, invites, destinations CASCADE');
-  const app = createApp({ db, secret: 'test-secret-0123456789', setupCode: SETUP, publicUrl: '', secureCookies: false });
+  const app = createApp({ db, secret: 'test-secret-0123456789', setupCode: SETUP, publicUrl: '', secureCookies: false, uploadDir: opts.uploadDir });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.address().port}`;
   return { db, base, close: () => new Promise((r) => app.close(r)) };
@@ -37,6 +37,15 @@ class Client {
     const text = await res.text();
     return { status: res.status, text, headers: res.headers, location: res.headers.get('location') };
   }
+  // POST raw bytes (used for photo uploads), with an optional CSRF header.
+  async raw(path, buf, headers = {}) {
+    const hs = Object.assign({ 'content-type': 'image/jpeg' }, headers);
+    if (this.cookie) hs.cookie = this.cookie;
+    const res = await fetch(this.base + path, { method: 'POST', headers: hs, body: buf });
+    const text = await res.text();
+    return { status: res.status, text };
+  }
+  async upload(path, buf, headers = {}) { return this.raw(path, buf, Object.assign({ 'x-csrf-token': await this.csrf() }, headers)); }
   get(path, h) { return this.req('GET', path, null, h); }
   post(path, form, h) { return this.req('POST', path, form, h); }
   async csrf() {
