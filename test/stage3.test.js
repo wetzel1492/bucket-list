@@ -177,3 +177,17 @@ test('home shows a trip photo from your circle, never from outside it', async ()
     assert.equal((await rick.get('/photo/' + pid)).status, 200);
   } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('stylesheet and script links carry a version, and still load with it', async () => {
+  const s = await start();
+  try {
+    const rick = await setupOwner(s.base);
+    const page = (await rick.get('/')).text;
+    const css = /href="(\/style\.css\?v=[0-9a-f]{10})"/.exec(page);
+    const js = /src="(\/app\.js\?v=[0-9a-f]{10})"/.exec(page);
+    assert.ok(css && js);
+    assert.equal((await rick.get(css[1])).status, 200);
+    assert.equal((await rick.get(js[1])).status, 200);
+    assert.ok((await rick.get(css[1])).text.includes('.hero'));
+  } finally { await s.close(); }
+});
