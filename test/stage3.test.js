@@ -156,3 +156,24 @@ test('suggestions: dismiss, duplicates, people outside the circle, people who al
     assert.ok(!(await sam.get('/')).text.includes('Suggested for you'));
   } finally { await s.close(); }
 });
+
+test('home shows a trip photo from your circle, never from outside it', async () => {
+  const dir = tmp();
+  const s = await start({ uploadDir: dir });
+  try {
+    const rick = await setupOwner(s.base);
+    const { client: dana } = await joinAs(s.base, rick, 'Dana');
+    const { client: sam } = await joinAs(s.base, dana, 'Sam');   // outside Rick's circle
+    assert.ok(!(await rick.get('/')).text.includes('class="hero"'));      // no photos yet: no picture slot
+    const sid = await addDestination(sam, WANT('Sams Spot'));
+    await sam.upload('/d/' + sid + '/photos', JPEG);
+    assert.ok(!(await rick.get('/')).text.includes('class="hero"'));      // Sam's photo is not Rick's to see
+    assert.ok((await dana.get('/')).text.includes('Sams Spot'));
+    const did = await addDestination(dana, WANT('Danas Spot'));
+    await dana.upload('/d/' + did + '/photos', JPEG);
+    const home = (await rick.get('/')).text;
+    assert.ok(home.includes('class="hero"') && home.includes('Danas Spot') && !home.includes('Sams Spot'));
+    const pid = /src="\/photo\/([0-9a-f-]{36})"/.exec(home)[1];
+    assert.equal((await rick.get('/photo/' + pid)).status, 200);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

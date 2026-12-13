@@ -91,3 +91,8 @@ form.inline{display:inline-block;margin:0 6px 0 0}
 label.btn{cursor:pointer}
 .shelf{border-color:var(--teal)}
 .suggestion{padding:8px 0;border-top:1px solid var(--line)}.suggestion:first-of-type{border-top:0}
+
+.hero{display:block;position:relative;margin:0 0 16px;border-radius:14px;overflow:hidden;text-decoration:none;background:var(--line)}
+.hero img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.hero .cap{position:absolute;left:0;right:0;bottom:0;padding:22px 14px 10px;color:#fff;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+@media(min-width:700px){.hero{max-width:560px}}
