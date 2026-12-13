@@ -1,0 +1,21 @@
+databases:
+  - name: bucket-list-db
+    plan: free
+
+services:
+  - type: web
+    name: bucket-list
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bucket-list-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SETUP_CODE
+        sync: false

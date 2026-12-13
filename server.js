@@ -1,0 +1,26 @@
+'use strict';
+const crypto = require('crypto');
+const { createPgDb, migrate } = require('./lib/db');
+const { createApp } = require('./lib/app');
+
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (!url) { console.error('DATABASE_URL is not set. Add a database in Render, or set it for local testing.'); process.exit(1); }
+  let secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 16) {
+    secret = crypto.randomBytes(32).toString('hex');
+    console.warn('SESSION_SECRET is missing or short; using a temporary one for this run.');
+  }
+  const db = createPgDb(url);
+  await migrate(db);
+  const setupCode = process.env.SETUP_CODE || '';
+  if (!setupCode) console.warn('SETUP_CODE is not set. First-time setup is disabled until you set it.');
+  const publicUrl = process.env.PUBLIC_URL || '';
+  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER) });
+  const port = process.env.PORT || 3000;
+  app.listen(port, () => console.log('Bucket List listening on ' + port));
+  const stop = () => { app.close(() => db.close().finally(() => process.exit(0))); setTimeout(() => process.exit(0), 5000).unref(); };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}
+main().catch((e) => { console.error('Failed to start:', e.message); process.exit(1); });

@@ -1,0 +1,21 @@
+{
+  "name": "bucket-list",
+  "version": "0.1.0",
+  "description": "Private, invite-only travel bucket list for friends. Stage 1: invites, accounts, My list.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

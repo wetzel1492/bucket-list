@@ -1,0 +1,30 @@
+# Bucket List, Stage 1
+
+A private, invite-only travel bucket list for friends.
+
+Stage 1 includes: first-time setup, single-use invite links (7 days, 15 per person), 90-day sign-in with no password,
+My list (add, edit, delete, filter), a destination page, People (invite, remove), and Settings (name, sign out, delete account).
+Not yet: My circle, groups, comments, photos, recommendations, Get ideas, travel partner. Those come in later stages.
+
+## Put it on Render (free tier, for testing with sample data)
+
+1. On github.com create a new **private** repository named `bucket-list`.
+   Choose "uploading an existing file", and drag in everything from the unzipped folder
+   (the files and the three folders `lib`, `public`, `test`). Then Commit.
+2. On render.com choose New, then Blueprint, pick the `bucket-list` repository, leave the path as `render.yaml`, and Apply.
+3. When Render asks for `SETUP_CODE`, make up a private code (for example `river-4417-sun`) and save it somewhere safe.
+   `SESSION_SECRET` and the database are filled in for you.
+4. Wait for "Live". Open the address Render shows (it ends in .onrender.com) and enter your first name and the setup code.
+5. Open People, tap Make an invite link, and text the link to one friend.
+
+## Good to know
+- Free tier: the app sleeps after 15 minutes and wakes in about a minute; the free database expires after 30 days. Use sample data only.
+- Photos arrive in a later stage, together with the paid setup (persistent storage).
+- Setup works only while no account exists, and only with the setup code.
+- To get a friend back in after they lose their phone, send them a new invite link.
+- Optional later: set `PUBLIC_URL` (for example https://MyBucketList.RickWetzel.online) so invite links use your own address.
+
+## Run it on your own computer
+    npm install
+    npm test                      # 23 tests, includes tries to read other people's lists
+    DATABASE_URL=postgres://... SETUP_CODE=abc npm start
