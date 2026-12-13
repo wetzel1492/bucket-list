@@ -28,3 +28,10 @@ Not yet: My circle, groups, comments, photos, recommendations, Get ideas, travel
     npm install
     npm test                      # 23 tests, includes tries to read other people's lists
     DATABASE_URL=postgres://... SETUP_CODE=abc npm start
+
+
+## Stage 2 (My circle)
+
+New: My circle feed, groups, comments, "I've been here", "Add to my list", and owner recovery at `/recover` (uses the SETUP_CODE setting).
+The database tables are added automatically the first time the new version starts. No settings change.
+Your circle = people you invited, the person who invited you, and people in your groups. Friends of friends are never shown.

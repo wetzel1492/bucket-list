@@ -71,3 +71,14 @@ label.radio input{width:20px;height:20px;margin:0;accent-color:var(--teal)}
 .radios.five legend{flex:0 0 100%}
 .radios.five{flex-wrap:wrap}
 .radios.five label.radio{gap:4px;padding-right:2px}
+
+.full{width:100%;margin:2px 0 6px}
+.comment{border-top:1px solid var(--line);padding:8px 0}.comment:first-child{border-top:0}
+.comment p{margin:0 0 6px}
+h3{font-size:16px;margin:0 0 8px}
+.place .entry{display:block;padding:6px 0;color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
+.place .entry:first-of-type{margin-top:8px}
+.place .entry:hover{color:var(--teal-dark)}
+form.inline{display:inline-block;margin:0 6px 0 0}
+.invitation{padding:6px 0 10px;border-top:1px solid var(--line)}.invitation:first-of-type{border-top:0}
+.form .row{border-top:0}

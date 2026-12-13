@@ -12,6 +12,12 @@
   });
   syncStatus();
 
+  // Changing the "Whose list" menu shows that list right away.
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.hasAttribute && t.hasAttribute('data-auto') && t.form) t.form.submit();
+  });
+
   // Copy and share buttons for invite links.
   var share = document.querySelector('[data-share]');
   if (share && navigator.share) share.hidden = false;
