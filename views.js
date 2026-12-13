@@ -1,0 +1,412 @@
+'use strict';
+const { html, raw } = require('./html');
+const { TRIP_TYPES } = require('./validate');
+
+const TABS = [
+  ['home', 'Home', '/'],
+  ['circle', 'My circle', '/circle'],
+  ['list', 'My list', '/list'],
+  ['add', 'Add', '/add'],
+];
+
+const stars = (n) => (n ? html`<span class="stars" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '');
+const cost = (n) => (n ? html`<span class="cost" aria-label="cost level ${n} of 5">${'$'.repeat(n)}</span>` : '');
+const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
+const place = (d) => [d.city, d.country].filter(Boolean).join(', ');
+const statusLabel = (s) => (s === 'been' ? 'Been there' : 'Want to go');
+const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
+
+function layout({ title, user, active, body, csrf }) {
+  const nav = user ? html`<nav class="tabs" aria-label="Main">${TABS.map(([key, label, href]) =>
+    html`<a href="${href}" class="${key === active ? 'on' : ''}"${key === active ? raw(' aria-current="page"') : ''}>${label}</a>`)}</nav>` : '';
+  const top = user ? html`<header class="top"><a class="brand" href="/">Bucket List</a>
+    <a class="avatar" href="/settings" aria-label="Settings and profile">${initial(user.name)}</a></header>`
+    : html`<header class="top"><span class="brand">Bucket List</span></header>`;
+  return html`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${title} · Bucket List</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1F7A6D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bucket List">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css"></head>
+<body class="${user ? 'in' : 'out'}">${top}<main>${body}</main>${nav}<script src="/app.js" defer></script></body></html>`;
+}
+
+const csrfField = (csrf) => html`<input type="hidden" name="_csrf" value="${csrf}">`;
+const fieldErr = (errors, k) => (errors && errors[k] ? html`<p class="err" role="alert">${errors[k]}</p>` : '');
+
+function messagePage({ title, heading, text, user, active, link }) {
+  return layout({ title, user, active, body: html`<h1>${heading}</h1><p>${text}</p>${link ? html`<p><a class="btn" href="${link[0]}">${link[1]}</a></p>` : ''}` });
+}
+
+function signedOutPage() {
+  return layout({ title: 'Invite only', body: html`
+<h1>This is a private app</h1>
+<p>Bucket List is invite-only. To join, ask the friend who invited you to send you a new invite link, then tap it.</p>
+<p class="muted">If you were already a member and cleared your browser or changed phones, ask the person who invited you for a fresh link.</p>
+<p class="muted"><a href="/recover">Are you the owner? Sign back in with the setup code.</a></p>` });
+}
+
+function invalidInvitePage() {
+  return layout({ title: 'Link expired', body: html`
+<h1>This link has expired</h1>
+<div class="card"><p>Invite links work once and expire after 7 days. This one has either been used or has run out.</p>
+<p>Ask the friend who invited you to send you a new link. Nothing else is needed from you.</p></div>` });
+}
+
+function joinPage({ inviterName, token, csrf, error, name, group }) {
+  return layout({ title: 'You\'re invited', body: html`
+<h1>${inviterName} invited you</h1>
+<p>Bucket List is a small private place where friends keep a travel bucket list: places they want to go and places they have been.</p>
+<form method="post" action="/join/${token}" class="card">
+  <label for="name">Your first name</label>
+  <input id="name" name="name" maxlength="40" required autocomplete="given-name" value="${name || ''}">
+  ${group ? html`<fieldset class="radios"><legend>${inviterName} also put you in a group: ${group.name}</legend>
+    <p class="muted full">${group.members.length ? html`Already in it: ${group.members.join(', ')}. People in a group can see each other's lists.` : 'You would be the first member besides the person who made it.'}</p>
+    ${radio('group', 'join', 'Join the group', true)}
+    ${radio('group', 'skip', 'Not now', false)}
+  </fieldset>` : ''}
+  ${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+  <button class="btn" type="submit">Join ${inviterName}'s circle</button>
+</form>
+<p class="muted">You stay signed in on this phone for 90 days. There is no password to remember.</p>` });
+}
+
+function setupPage({ error, enabled, name }) {
+  return layout({ title: 'First-time setup', body: html`
+<h1>First-time setup</h1>
+${enabled ? html`<p>Create the first account. You will need the setup code you saved in Render as <strong>SETUP_CODE</strong>.</p>
+<form method="post" action="/setup" class="card">
+  <label for="name">Your first name</label>
+  <input id="name" name="name" maxlength="40" required value="${name || ''}">
+  <label for="code">Setup code</label>
+  <input id="code" name="code" type="password" required autocomplete="off">
+  ${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+  <button class="btn" type="submit">Create my account</button>
+</form>` : html`<p>Setup is not turned on. Set the <strong>SETUP_CODE</strong> setting in Render, then reload this page.</p>`}` });
+}
+
+function homePage({ user, inviterName, count, csrf }) {
+  return layout({ title: 'Home', user, active: 'home', body: html`
+<h1>${inviterName ? html`${inviterName} invited you.` : html`Welcome, ${user.name}.`}</h1>
+<p class="lead">Start your own bucket list, and see your friends’ lists.</p>
+<div class="card">
+  <p>Keep one list of places you want to go and places you have been. Add a rating and what the trip cost if you like. Only people you invite, and the person who invited you, can ever see it.</p>
+  <p><a class="btn" href="/add">Add a destination to your list</a></p>
+  ${count ? html`<p><a class="btn secondary" href="/list">See my list (${count})</a></p>` : ''}
+</div>
+<div class="card">
+  <h2>Invite a friend</h2>
+  <p>Send a private link by text. It works once and expires after 7 days.</p>
+  <p><a class="btn secondary" href="/people">Invite a friend</a></p>
+</div>
+<div class="card"><h2>My circle</h2><p>See the lists of the people in your circle, comment, and add their ideas to your own list.</p>
+  <p><a class="btn secondary" href="/circle">Open My circle</a></p></div>
+<div class="card soon"><h2>Coming next</h2><p>Photos, recommendations, and ideas from Claude.</p></div>
+<p class="muted">Tip: on an iPhone, tap Share, then Add to Home Screen, to put this app on your home screen.</p>` });
+}
+
+function listPage({ user, items, filter }) {
+  const tab = (key, label) => html`<a href="/list${key === 'all' ? '' : '?status=' + key}" class="chip ${filter === key ? 'on' : ''}">${label}</a>`;
+  return layout({ title: 'My list', user, active: 'list', body: html`
+<h1>My list</h1>
+<div class="chips" role="group" aria-label="Filter">${tab('all', 'All')}${tab('want', 'Want to go')}${tab('been', 'Been there')}</div>
+${items.length ? items.map((d) => html`
+<a class="card dest" href="/d/${d.id}">
+  <span class="dest-name">${d.name}</span>
+  <span class="tag ${d.status}">${statusLabel(d.status)}</span>
+  <span class="muted line">${place(d)}${d.trip_type ? html`${place(d) ? ' · ' : ''}${d.trip_type}` : ''}</span>
+  ${d.status === 'been' ? html`<span class="line">${stars(d.stars)} ${cost(d.cost_level)}</span>` : ''}
+</a>`) : html`<div class="card"><p>${filter === 'all' ? 'Your list is empty. Add the first destination you dream about, or one you have already visited.' : 'Nothing here yet.'}</p></div>`}
+<p><a class="btn" href="/add">Add a destination</a></p>` });
+}
+
+const when = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+
+function destinationPage({ user, d, owner, isOwner, comments, visits, myVisit, onMine, csrf }) {
+  const ownerName = isOwner ? 'You' : owner.name;
+  return layout({ title: d.name, user, active: isOwner ? 'list' : 'circle', body: html`
+<p><a href="${isOwner ? '/list' : '/circle?who=u:' + owner.id}">← ${isOwner ? 'My list' : owner.name + '’s list'}</a></p>
+<h1>${d.name}</h1>
+<p><span class="tag ${d.status}">${statusLabel(d.status)}</span> <span class="muted">${place(d)}${isOwner ? '' : html` · on ${owner.name}’s list`}</span></p>
+<div class="card">
+  ${d.trip_type ? html`<p><strong>Trip type:</strong> ${d.trip_type}</p>` : ''}
+  ${d.status === 'been' ? html`
+    <p><strong>${isOwner ? 'Did you like it?' : html`${owner.name}’s rating:`}</strong> ${stars(d.stars)}</p>
+    ${d.days ? html`<p><strong>Trip length:</strong> ${d.days} ${d.days === 1 ? 'day' : 'days'}</p>` : ''}
+    ${d.budget_amount !== null || d.cost_level ? html`<p><strong>Cost per person:</strong> ${d.budget_amount !== null ? money(d.budget_amount) : ''} ${cost(d.cost_level)}</p>` : ''}
+    ${d.visited_on ? html`<p><strong>Date visited:</strong> ${String(d.visited_on).slice(0, 10)}</p>` : ''}` : ''}
+  ${d.notes ? html`<p class="notes">${d.notes}</p>` : html`<p class="muted">No notes yet.</p>`}
+</div>
+${isOwner ? html`<p><a class="btn" href="/d/${d.id}/edit">Edit destination</a> <a class="btn danger" href="/d/${d.id}/delete">Delete destination</a></p>` : html`
+<div class="card">
+  ${onMine ? html`<p><strong>On your list</strong> <a href="/d/${onMine}">See it</a></p>`
+    : html`<form method="post" action="/d/${d.id}/add-to-mine">${csrfField(csrf)}<button class="btn" type="submit">Add to my list</button> <span class="muted">Saved as Want to go.</span></form>`}
+</div>`}
+
+<h2>Friends who’ve been</h2>
+<div class="card">
+  ${d.status === 'been' ? html`<div class="row"><span><strong>${ownerName}</strong> ${stars(d.stars)} ${cost(d.cost_level)}</span></div>` : ''}
+  ${visits.map((v) => html`<div class="row visit"><span><strong>${v.user_id === user.id ? 'You' : v.name}</strong> ${stars(v.stars)} ${cost(v.cost_level)}${v.budget_amount !== null ? html` ${money(v.budget_amount)} per person` : ''}${v.comment ? html`<br><span class="muted">${v.comment}</span>` : ''}</span></div>`)}
+  ${d.status !== 'been' && !visits.length ? html`<p class="muted">Nobody in your circle has been here yet.</p>` : ''}
+</div>
+${isOwner ? '' : html`
+<div class="card">
+  <h3>${myVisit ? 'Your visit' : 'I’ve been here'}</h3>
+  <form method="post" action="/d/${d.id}/been" class="form">${csrfField(csrf)}
+    <fieldset class="radios five"><legend>Did you like it?</legend>
+      ${[1, 2, 3, 4, 5].map((n) => radio('stars', n, `${n} ★`, myVisit && Number(myVisit.stars) === n))}</fieldset>
+    <div class="two">
+      <div><label for="v_cost">Cost level</label><select id="v_cost" name="cost_level"><option value="">Not chosen</option>
+        ${[1, 2, 3, 4, 5].map((n) => html`<option value="${n}"${myVisit && Number(myVisit.cost_level) === n ? raw(' selected') : ''}>${'$'.repeat(n)}</option>`)}</select></div>
+      <div><label for="v_budget">Cost per person ($)</label><input id="v_budget" name="budget_amount" inputmode="numeric" value="${myVisit && myVisit.budget_amount !== null ? myVisit.budget_amount : ''}" placeholder="Optional"></div>
+    </div>
+    <label for="v_comment">Comment (optional)</label>
+    <textarea id="v_comment" name="comment" rows="2" maxlength="500">${myVisit ? myVisit.comment : ''}</textarea>
+    <p><button class="btn" type="submit">${myVisit ? 'Save my visit' : 'I’ve been here'}</button></p>
+  </form>
+  ${myVisit ? html`<form method="post" action="/d/${d.id}/unbeen">${csrfField(csrf)}<button class="btn small secondary" type="submit">Remove my visit</button></form>` : ''}
+</div>`}
+
+<h2 id="comments">Comments</h2>
+<div class="card">
+  ${comments.length ? comments.map((c) => html`<div class="comment">
+    <p><strong>${c.author_id === user.id ? 'You' : c.author_name}</strong> <span class="muted">${when(c.created_at)}</span></p>
+    <p class="notes">${c.body}</p>
+    ${isOwner || c.author_id === user.id ? html`<form method="post" action="/d/${d.id}/comment/${c.id}/delete">${csrfField(csrf)}<button class="btn small secondary" type="submit">Delete comment</button></form>` : ''}
+  </div>`) : html`<p class="muted">No comments yet.</p>`}
+  <form method="post" action="/d/${d.id}/comment" class="form">${csrfField(csrf)}
+    <label for="body">Add a comment</label>
+    <textarea id="body" name="body" rows="3" maxlength="1000" required></textarea>
+    <p><button class="btn" type="submit">Post comment</button></p>
+  </form>
+  <p class="muted">Only people who can see you will see your comment.</p>
+</div>` });
+}
+
+function radio(name, value, label, checked, extra) {
+  return html`<label class="radio"><input type="radio" name="${name}" value="${value}"${checked ? raw(' checked') : ''}${extra ? raw(' ' + extra) : ''}> ${label}</label>`;
+}
+
+function formPage({ user, v, errors, csrf, action, title, submitLabel, cancel }) {
+  v = v || { status: 'want' };
+  const been = v.status === 'been';
+  return layout({ title, user, active: action === '/add' ? 'add' : 'list', body: html`
+<h1>${title}</h1>
+${errors && Object.keys(errors).length ? html`<p class="err" role="alert">Please fix the items marked below.</p>` : ''}
+<form method="post" action="${action}" class="card form" novalidate>
+  ${csrfField(csrf)}
+  <label for="name">Destination</label>
+  <input id="name" name="name" maxlength="100" required value="${v.name || ''}" placeholder="For example: Lisbon">
+  ${fieldErr(errors, 'name')}
+  <div class="two">
+    <div><label for="city">City</label><input id="city" name="city" maxlength="80" value="${v.city || ''}"></div>
+    <div><label for="country">Country</label><input id="country" name="country" maxlength="80" value="${v.country || ''}"></div>
+  </div>
+  ${fieldErr(errors, 'city')}${fieldErr(errors, 'country')}
+  <fieldset class="radios"><legend>Status</legend>
+    ${radio('status', 'want', 'Want to go', !been, 'class="js-status"')}
+    ${radio('status', 'been', 'Been there', been, 'class="js-status"')}
+  </fieldset>
+  ${fieldErr(errors, 'status')}
+  <label for="trip_type">Type of trip</label>
+  <select id="trip_type" name="trip_type"><option value="">Not chosen</option>
+    ${TRIP_TYPES.map((t) => html`<option value="${t}"${v.trip_type === t ? raw(' selected') : ''}>${t}</option>`)}</select>
+  ${fieldErr(errors, 'trip_type')}
+  <div id="been-fields"${been ? '' : raw(' hidden')}>
+    <fieldset class="radios five"><legend>Did you like it?</legend>
+      ${[1, 2, 3, 4, 5].map((n) => radio('stars', n, `${n} ★`, Number(v.stars) === n))}
+    </fieldset>
+    ${fieldErr(errors, 'stars')}
+    <div class="two">
+      <div><label for="days">Trip length (days)</label><input id="days" name="days" inputmode="numeric" value="${v.days || ''}"></div>
+      <div><label for="budget_amount">Cost per person (dollars)</label><input id="budget_amount" name="budget_amount" inputmode="numeric" value="${v.budget_amount ?? ''}" placeholder="Optional"></div>
+    </div>
+    ${fieldErr(errors, 'days')}${fieldErr(errors, 'budget_amount')}
+    <label for="cost_level">Cost level</label>
+    <select id="cost_level" name="cost_level"><option value="">Not chosen</option>
+      ${[1, 2, 3, 4, 5].map((n) => html`<option value="${n}"${Number(v.cost_level) === n ? raw(' selected') : ''}>${'$'.repeat(n)}</option>`)}</select>
+    ${fieldErr(errors, 'cost_level')}
+    <label for="visited_on">Date visited (optional)</label>
+    <input id="visited_on" name="visited_on" type="date" value="${v.visited_on ? String(v.visited_on).slice(0, 10) : ''}">
+    ${fieldErr(errors, 'visited_on')}
+  </div>
+  <label for="notes">Notes</label>
+  <textarea id="notes" name="notes" rows="4" maxlength="2000">${v.notes || ''}</textarea>
+  ${fieldErr(errors, 'notes')}
+  <p><button class="btn" type="submit">${submitLabel}</button> <a class="btn secondary" href="${cancel}">Cancel</a></p>
+</form>` });
+}
+
+function confirmDeletePage({ user, d, csrf }) {
+  return layout({ title: 'Delete destination', user, active: 'list', body: html`
+<h1>Delete ${d.name}?</h1>
+<div class="card"><p>This removes the destination, and later its comments and photos, for good. It cannot be undone.</p>
+<form method="post" action="/d/${d.id}/delete">${csrfField(csrf)}
+<button class="btn danger" type="submit">Yes, delete it</button> <a class="btn secondary" href="/d/${d.id}">Keep it</a></form></div>` });
+}
+
+function peoplePage({ user, inviter, invited, pending, used, cap, csrf, notice, error, myGroups, memberGroups, invitations }) {
+  return layout({ title: 'Invite a friend', user, active: 'circle', body: html`
+<p><a href="/circle">← My circle</a></p>
+<h1>Invite a friend</h1>
+${notice ? html`<p class="notice" role="status">${notice}</p>` : ''}${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+${invitations.length ? html`<div class="card"><h2>Group invitations</h2>${invitations.map((g) => html`
+  <div class="invitation"><p><strong>${g.creator_name}</strong> would like to add you to <strong>${g.name}</strong>.</p>
+  <p class="muted">${g.members.length ? html`Already in it: ${g.members.join(', ')}. People in a group can see each other's lists.` : 'Nobody else is in it yet.'}</p>
+  <form method="post" action="/groups/${g.id}/accept" class="inline">${csrfField(csrf)}<button class="btn small" type="submit">Join the group</button></form>
+  <form method="post" action="/groups/${g.id}/decline" class="inline">${csrfField(csrf)}<button class="btn small secondary" type="submit">No thanks</button></form></div>`)}</div>` : ''}
+<div class="card">
+  <h2>Make an invite link</h2>
+  <p>Send it by text. Each link works once and expires after 7 days. You have used ${used} of ${cap} invites.</p>
+  <form method="post" action="/people/invite">${csrfField(csrf)}
+    ${myGroups.length ? html`<label for="group">Put them in a group?</label>
+    <select id="group" name="group_id"><option value="">No group (they will see only you)</option>
+      ${myGroups.map((g) => html`<option value="${g.id}">${g.name}</option>`)}</select>` : ''}
+    <p><button class="btn" type="submit">Make an invite link</button></p></form>
+</div>
+${pending.length ? html`<div class="card"><h2>Waiting to be used</h2>${pending.map((p) => html`
+  <form method="post" action="/people/invite/${p.id}/cancel" class="row">${csrfField(csrf)}
+    <span>Link made ${String(p.created_at.toISOString ? p.created_at.toISOString() : p.created_at).slice(0, 10)}, expires ${String(p.expires_at.toISOString ? p.expires_at.toISOString() : p.expires_at).slice(0, 10)}${p.group_name ? html`, group ${p.group_name}` : ''}</span>
+    <button class="btn small secondary" type="submit">Cancel link</button></form>`)}</div>` : ''}
+<div class="card"><h2>People you invited</h2>
+${invited.length ? invited.map((p) => html`<div class="row"><span>${p.name}</span><a class="btn small danger" href="/people/remove/${p.id}">Remove</a></div>`)
+    : html`<p class="muted">No one yet.</p>`}</div>
+<div class="card"><h2>Your groups</h2>
+  <p class="muted">People in the same group can see each other. Only you can add or remove people from a group you made.</p>
+  ${myGroups.map((g) => html`<div class="row"><span>${g.name} <span class="muted">${g.member_count} ${g.member_count === 1 ? 'person' : 'people'}</span></span><a class="btn small secondary" href="/groups/${g.id}">Open</a></div>`)}
+  <form method="post" action="/groups" class="form">${csrfField(csrf)}
+    <label for="gname">Create a group</label>
+    <input id="gname" name="name" maxlength="40" placeholder="For example: College friends" required>
+    <p><button class="btn secondary" type="submit">Create group</button></p></form>
+</div>
+${memberGroups.length ? html`<div class="card"><h2>Groups you are in</h2>${memberGroups.map((g) => html`
+  <div class="row"><span>${g.name} <span class="muted">made by ${g.creator_name}</span></span><a class="btn small secondary" href="/groups/${g.id}">Open</a></div>`)}</div>` : ''}
+<div class="card"><h2>Who invited you</h2>${inviter ? html`<p>${inviter.name}</p>` : html`<p class="muted">You started this circle.</p>`}</div>` });
+}
+
+function inviteCreatedPage({ user, url, csrf, expires }) {
+  return layout({ title: 'Invite link', user, active: 'circle', body: html`
+<h1>Your invite link</h1>
+<div class="card">
+  <p>Send this link to one friend. It works once and expires on ${expires}. For safety it is shown only now.</p>
+  <label for="link">Link</label>
+  <input id="link" readonly value="${url}">
+  <p><button class="btn" type="button" data-copy="#link">Copy link</button>
+  <button class="btn secondary" type="button" data-share="#link" hidden>Share by text…</button>
+  <span class="muted" id="copied" role="status"></span></p>
+</div>
+<p><a href="/people">← Back to Invite a friend</a></p>` });
+}
+
+function confirmRemovePage({ user, person, csrf }) {
+  return layout({ title: 'Remove person', user, active: 'circle', body: html`
+<h1>Remove ${person.name}?</h1>
+<div class="card"><p>${person.name} will lose access to the app. The people ${person.name} invited keep their own lists. You can invite ${person.name} again later with a new link.</p>
+<form method="post" action="/people/remove/${person.id}">${csrfField(csrf)}
+<button class="btn danger" type="submit">Yes, remove ${person.name}</button> <a class="btn secondary" href="/people">Keep ${person.name}</a></form></div>` });
+}
+
+function settingsPage({ user, csrf, notice, error }) {
+  return layout({ title: 'Settings', user, active: '', body: html`
+<h1>Profile and settings</h1>
+${notice ? html`<p class="notice" role="status">${notice}</p>` : ''}${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+<form method="post" action="/settings" class="card">${csrfField(csrf)}
+  <label for="name">Your name</label><input id="name" name="name" maxlength="40" required value="${user.name}">
+  <p><button class="btn" type="submit">Save name</button></p></form>
+<div class="card"><h2>Sign out</h2><p>You will need a new invite link from your inviter to sign back in on this phone.</p>
+  <form method="post" action="/logout">${csrfField(csrf)}<button class="btn secondary" type="submit">Sign out</button></form></div>
+<div class="card"><h2>Delete my account</h2><p>Removes your list and everything you added. The people you invited keep their own lists.</p>
+  <p><a class="btn danger" href="/settings/delete">Delete my account…</a></p></div>` });
+}
+
+function confirmDeleteAccountPage({ user, csrf }) {
+  return layout({ title: 'Delete account', user, active: '', body: html`
+<h1>Delete your account?</h1>
+<div class="card"><p>This permanently deletes your list, your destinations, and your invite links. The people you invited keep their own lists as their own circle. This cannot be undone.</p>
+<form method="post" action="/settings/delete">${csrfField(csrf)}
+<button class="btn danger" type="submit">Yes, delete my account</button> <a class="btn secondary" href="/settings">Cancel</a></form></div>` });
+}
+
+function circlePage({ user, groups, who, status, people, myGroups, csrf }) {
+  const chip = (key, label) => html`<a href="/circle?who=${encodeURIComponent(who)}${key === 'all' ? '' : '&status=' + key}" class="chip ${status === key ? 'on' : ''}">${label}</a>`;
+  return layout({ title: 'My circle', user, active: 'circle', body: html`
+<h1>My circle</h1>
+<p class="muted">People in your groups, people you invited, and the person who invited you. Your friends’ other friends are never shown.</p>
+<p><a class="btn secondary" href="/people">Invite a friend</a></p>
+<form method="get" action="/circle" class="card form">
+  <label for="who">Whose list</label>
+  <select id="who" name="who" data-auto>
+    <option value="all"${who === 'all' ? raw(' selected') : ''}>Everyone in my circle</option>
+    ${myGroups.map((g) => html`<option value="g:${g.id}"${who === 'g:' + g.id ? raw(' selected') : ''}>Group: ${g.name}</option>`)}
+    <option value="u:${user.id}"${who === 'u:' + user.id ? raw(' selected') : ''}>${user.name} (me)</option>
+    ${people.map((p) => html`<option value="u:${p.id}"${who === 'u:' + p.id ? raw(' selected') : ''}>${p.name}</option>`)}
+  </select>
+  <input type="hidden" name="status" value="${status}">
+  <noscript><button class="btn small" type="submit">Show</button></noscript>
+</form>
+<div class="chips" role="group" aria-label="Filter">${chip('all', 'All')}${chip('want', 'Want to go')}${chip('been', 'Been there')}</div>
+${groups.length ? groups.map((g) => html`
+<div class="card place">
+  <span class="dest-name">${g.title}</span>
+  <span class="muted line">${g.where}</span>
+  ${g.entries.map((e) => html`<a class="entry" href="/d/${e.id}"><strong>${e.mine ? 'You' : e.owner_name}</strong>
+    ${e.status === 'been' ? html`${e.mine ? 'have been' : 'has been'} there ${stars(e.stars)} ${cost(e.cost_level)}` : (e.mine ? 'want to go' : 'wants to go')}</a>`)}
+  <span class="line muted">${g.comment_count} ${g.comment_count === 1 ? 'comment' : 'comments'}</span>
+  ${g.mineId ? html`<span class="tag want">On your list</span>`
+    : html`<form method="post" action="/d/${g.entries[0].id}/add-to-mine">${csrfField(csrf)}<button class="btn small" type="submit">Add to my list</button></form>`}
+</div>`) : html`<div class="card"><p>Nothing here yet. When people in your circle add destinations, they will appear here. You can invite a friend to get started.</p></div>`}` });
+}
+
+function groupPage({ user, group, members, isCreator, candidates, csrf, notice, error }) {
+  return layout({ title: group.name, user, active: 'circle', body: html`
+<p><a href="/people">← Invite a friend</a></p>
+<h1>${group.name}</h1>
+<p class="muted">Made by ${group.creator_name}. People in this group can see each other’s lists.</p>
+${notice ? html`<p class="notice" role="status">${notice}</p>` : ''}${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+<div class="card"><h2>Members</h2>
+  ${members.map((m) => html`<div class="row"><span>${m.name}${m.id === group.creator_id ? html` <span class="muted">(made it)</span>` : ''}${m.status === 'pending' ? html` <span class="muted">(waiting to accept)</span>` : ''}</span>
+    ${isCreator && m.id !== group.creator_id ? html`<form method="post" action="/groups/${group.id}/remove/${m.id}">${csrfField(csrf)}<button class="btn small danger" type="submit">Remove</button></form>` : ''}</div>`)}
+</div>
+${isCreator ? html`
+<div class="card"><h2>Add someone</h2>
+  ${candidates.length ? html`<p class="muted">They will see who is in the group first, and can say no.</p>
+  <form method="post" action="/groups/${group.id}/add" class="form">${csrfField(csrf)}
+    <label for="person">Person from your circle</label>
+    <select id="person" name="user_id">${candidates.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select>
+    <p><button class="btn" type="submit">Ask them to join</button></p></form>`
+    : html`<p class="muted">Everyone in your circle is already in this group or has been asked. To add someone new, make an invite link and pick this group.</p>`}
+</div>
+<p><a class="btn danger" href="/groups/${group.id}/delete">Delete this group…</a></p>`
+  : html`<form method="post" action="/groups/${group.id}/leave">${csrfField(csrf)}<button class="btn danger" type="submit">Leave this group</button></form>`}` });
+}
+
+function confirmDeleteGroupPage({ user, group, csrf }) {
+  return layout({ title: 'Delete group', user, active: 'circle', body: html`
+<h1>Delete ${group.name}?</h1>
+<div class="card"><p>The group goes away. People in it who are not otherwise in each other's circles will no longer see each other's lists. Nobody’s lists or comments are deleted.</p>
+<form method="post" action="/groups/${group.id}/delete">${csrfField(csrf)}
+<button class="btn danger" type="submit">Yes, delete the group</button> <a class="btn secondary" href="/groups/${group.id}">Keep it</a></form></div>` });
+}
+
+function recoverPage({ enabled, error }) {
+  return layout({ title: 'Owner sign-in', body: html`
+<h1>Owner sign-in</h1>
+${enabled ? html`<p>If you are the owner and lost your sign-in, enter the setup code. It signs you back in to the first account. Treat the setup code like a password.</p>
+<form method="post" action="/recover" class="card">
+  <label for="code">Setup code</label>
+  <input id="code" name="code" type="password" required autocomplete="off">
+  ${error ? html`<p class="err" role="alert">${error}</p>` : ''}
+  <button class="btn" type="submit">Sign in as the owner</button>
+</form>` : html`<p>Owner sign-in is not turned on. Set the <strong>SETUP_CODE</strong> setting in Render first.</p>`}` });
+}
+
+module.exports = {
+  layout, messagePage, signedOutPage, invalidInvitePage, joinPage, setupPage, homePage, listPage,
+  destinationPage, formPage, confirmDeletePage, peoplePage, inviteCreatedPage, confirmRemovePage,
+  settingsPage, confirmDeleteAccountPage, circlePage, groupPage, confirmDeleteGroupPage, recoverPage,
+};
