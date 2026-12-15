@@ -98,3 +98,5 @@ label.btn{cursor:pointer}
 @media(min-width:700px){.hero{max-width:560px}}
 
 img{max-width:100%;height:auto}
+
+fieldset.when{border:0;padding:0;margin:12px 0 0}fieldset.when legend{font-weight:600;padding:0}

@@ -24,7 +24,17 @@ test('validation rejects bad input', () => {
   assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', budget_amount: '-5' }).ok);
   assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', budget_amount: '12.5' }).ok);
   assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_on: '2099-01-01' }).ok);
-  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_on: '2024-02-31' }).ok);
+  // month and year
+  const my = parseDestination({ name: 'x', status: 'been', stars: '3', visited_month: '4', visited_year: '2024' });
+  assert.ok(my.ok); assert.equal(my.values.visited_on, '2024-04-01');
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_month: '4' }).ok);       // month without year
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_year: '2024' }).ok);     // year without month
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_month: '13', visited_year: '2024' }).ok);
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_month: '1', visited_year: '2099' }).ok);
+  assert.ok(parseDestination({ name: 'x', status: 'been', stars: '3' }).ok);                            // both empty is fine
+  const nowM = new Date();
+  assert.ok(parseDestination({ name: 'x', status: 'been', stars: '3', visited_month: String(nowM.getUTCMonth() + 1), visited_year: String(nowM.getUTCFullYear()) }).ok);   // this month is allowed
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '3', visited_on: '2024-13-05' }).ok);
   assert.ok(!parseDestination({ name: 'x', status: 'want', trip_type: 'hang gliding' }).ok);
   assert.ok(!parseDestination({ name: 'x'.repeat(101), status: 'want' }).ok);
   assert.ok(!parseDestination({ name: 'x', status: 'want', notes: 'n'.repeat(2001) }).ok);
@@ -37,7 +47,7 @@ test('add, view, edit, filter and delete a destination', async () => {
     const a = await addDestination(rick, { name: 'Kyoto', city: 'Kyoto', country: 'Japan', status: 'been', stars: '5', days: '9', budget_amount: '3200', cost_level: '3', visited_on: '2024-04-02', trip_type: 'guided tour', notes: 'Spring!' });
     const b = await addDestination(rick, WANT('Lisbon'));
     const page = (await rick.get('/d/' + a)).text;
-    assert.ok(page.includes('Kyoto') && page.includes('$3,200') && page.includes('9 days') && page.includes('2024-04-02') && page.includes('guided tour'));
+    assert.ok(page.includes('Kyoto') && page.includes('$3,200') && page.includes('9 days') && page.includes('April 2024') && page.includes('guided tour'));
 
     assert.ok((await rick.get('/list?status=been')).text.includes('Kyoto'));
     assert.ok(!(await rick.get('/list?status=been')).text.includes('Lisbon'));
