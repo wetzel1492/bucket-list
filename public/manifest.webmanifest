@@ -1,6 +1,6 @@
 {
-  "name": "Bucket List",
-  "short_name": "Bucket List",
+  "name": "My Bucket List",
+  "short_name": "My Bucket List",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FAF8F4",
