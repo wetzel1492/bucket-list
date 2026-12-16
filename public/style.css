@@ -123,3 +123,6 @@ details.been-toggle>summary{list-style:none;display:inline-block}
 details.been-toggle>summary::-webkit-details-marker{display:none}
 details.been-toggle:not([open]){background:none;border:0;box-shadow:none;padding:0}
 details.been-toggle[open]>summary{margin-bottom:8px}
+
+.entry .entry-links{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:4px}
+.entry .entry-links a{color:var(--teal-dark);font-weight:600;text-decoration:none}
