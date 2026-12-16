@@ -191,3 +191,55 @@ test('stylesheet and script links carry a version, and still load with it', asyn
     assert.ok((await rick.get(css[1])).text.includes('.hero'));
   } finally { await s.close(); }
 });
+
+test('My list shows a thumbnail only for Been there destinations that have a photo', async () => {
+  const dir = tmp();
+  const s = await start({ uploadDir: dir });
+  try {
+    const rick = await setupOwner(s.base);
+    const been = await addDestination(rick, { name: 'Kyoto', status: 'been', stars: '5' });
+    const bare = await addDestination(rick, { name: 'Bare', status: 'been', stars: '3' });
+    const want = await addDestination(rick, WANT('Lisbon'));
+    await rick.upload('/d/' + been + '/photos', JPEG);
+    await rick.upload('/d/' + been + '/photos', JPEG);
+    await rick.upload('/d/' + want + '/photos', JPEG);
+    const page = (await rick.get('/list')).text;
+    assert.equal((page.match(/class="thumb"/g) || []).length, 1);          // Kyoto only, and only one picture
+    const pid = /class="thumb" src="\/photo\/([0-9a-f-]{36})"/.exec(page)[1];
+    assert.equal((await rick.get('/photo/' + pid)).status, 200);
+    const cards = page.split('<a class="card dest');
+    assert.ok(cards.find((c) => c.includes('Kyoto')).includes('has-thumb'));
+    assert.ok(!cards.find((c) => c.includes('Bare')).includes('has-thumb'));
+    assert.ok(!cards.find((c) => c.includes('Lisbon')).includes('has-thumb'));
+    assert.ok(!(await rick.get('/list?status=want')).text.includes('class="thumb"'));
+    assert.equal(((await rick.get('/list?status=been')).text.match(/class="thumb"/g) || []).length, 1);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tapping a photo opens a viewer with Close and Previous/Next, with the same access rules', async () => {
+  const dir = tmp();
+  const s = await start({ uploadDir: dir });
+  try {
+    const rick = await setupOwner(s.base);
+    const { client: dana } = await joinAs(s.base, rick, 'Dana');
+    const { client: sam } = await joinAs(s.base, dana, 'Sam');       // outside Rick's circle
+    const id = await addDestination(rick, WANT('Ricks Spot'));
+    await rick.upload('/d/' + id + '/photos', JPEG);
+    await rick.upload('/d/' + id + '/photos', JPEG);
+    await rick.upload('/d/' + id + '/photos', JPEG);
+    const dest = (await rick.get('/d/' + id)).text;
+    const links = [...dest.matchAll(/href="\/photo\/([0-9a-f-]{36})\/view"/g)].map((m) => m[1]);
+    assert.equal(links.length, 3);                                        // thumbnails open the viewer, not the bare file
+    const first = (await rick.get('/photo/' + links[0] + '/view')).text;
+    assert.ok(first.includes('Close') && first.includes('href="/d/' + id + '#photos"') && first.includes('1 of 3'));
+    assert.ok(first.includes('Next') && !first.includes('Previous'));
+    const mid = (await rick.get('/photo/' + links[1] + '/view')).text;
+    assert.ok(mid.includes('Previous') && mid.includes('Next') && mid.includes('2 of 3'));
+    const last = (await rick.get('/photo/' + links[2] + '/view')).text;
+    assert.ok(last.includes('Previous') && !last.includes('Next'));
+    assert.equal((await dana.get('/photo/' + links[0] + '/view')).status, 200);   // friend in the circle
+    assert.equal((await sam.get('/photo/' + links[0] + '/view')).status, 404);    // outside it
+    assert.equal((await new Client(s.base).get('/photo/' + links[0] + '/view')).status, 401);
+    assert.equal((await rick.get('/photo/nope/view')).status, 404);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

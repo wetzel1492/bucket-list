@@ -100,3 +100,11 @@ label.btn{cursor:pointer}
 img{max-width:100%;height:auto}
 
 fieldset.when{border:0;padding:0;margin:12px 0 0}fieldset.when legend{font-weight:600;padding:0}
+
+a.card.has-thumb{display:flex;gap:12px;align-items:center}
+.dest-text{display:block;min-width:0;flex:1}
+.thumb{width:76px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:var(--line)}
+
+.viewer-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.viewer img{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:10px;background:var(--line)}
+.viewer-nav{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}
