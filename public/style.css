@@ -110,3 +110,7 @@ a.card.has-thumb{display:flex;gap:12px;align-items:center}
 .viewer-nav{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}
 
 .tag.going{background:#e3ecf7;color:#1c4a7a}
+
+details.more{margin:4px 0 12px}
+details.more summary{cursor:pointer;color:var(--muted,#666);padding:6px 0}
+details.more[open] summary{margin-bottom:6px}

@@ -55,7 +55,7 @@ test('add, view, edit, filter and delete a destination', async () => {
 
     const bad = await rick.act('/d/' + a + '/edit', { name: '', status: 'been', stars: '5' });
     assert.equal(bad.status, 400);
-    assert.match(bad.text, /Enter a name/);
+    assert.match(bad.text, /Enter where/);
     const ok = await rick.act('/d/' + a + '/edit', { name: 'Kyoto again', status: 'been', stars: '4', days: '10' });
     assert.equal(ok.status, 303);
     const row = (await s.db.query('SELECT name, stars, days, budget_amount FROM destinations WHERE id = $1', [a])).rows[0];
@@ -81,8 +81,18 @@ test('settings: change name, reject empty name', async () => {
   } finally { await s.close(); }
 });
 
+test('cruises, guided tours and resort stays need a company once you are going or have been', () => {
+  for (const type of ['ocean cruise', 'river cruise', 'guided tour', 'resort or beach stay']) {
+    const r = parseDestination({ name: 'Italy', status: 'want', trip_type: type });
+    assert.ok(r.ok, 'want to go: company optional for ' + type);
+    assert.equal(r.values.operator, null);
+    const k = parseDestination({ name: 'Italy', status: 'want', trip_type: type, operator: 'Globus' });
+    assert.ok(k.ok); assert.equal(k.values.operator, 'Globus');
+  }
+});
+
 test('cruises, guided tours and resort stays need a company; other trip types do not', () => {
-  const base = { name: 'x', status: 'want' };
+  const base = { name: 'x', status: 'going' };
   for (const [type, label] of [['ocean cruise', 'cruise line'], ['river cruise', 'cruise line'], ['guided tour', 'tour company'], ['resort or beach stay', 'resort or hotel']]) {
     const missing = parseDestination({ ...base, trip_type: type });
     assert.ok(!missing.ok && missing.errors.operator.toLowerCase().includes(label), type);
@@ -102,7 +112,7 @@ test('the company shows on pages and travels with add to my list and suggestions
   try {
     const rick = await setupOwner(s.base);
     const { client: dana } = await joinAs(s.base, rick, 'Dana');
-    const bad = await dana.act('/add', { name: 'Danube', status: 'want', trip_type: 'river cruise' });
+    const bad = await dana.act('/add', { name: 'Danube', status: 'going', trip_type: 'river cruise' });
     assert.equal(bad.status, 400);
     assert.ok(bad.text.includes('Enter the cruise line'));
     const id = await addDestination(dana, { name: 'Danube', country: 'Austria', status: 'want', trip_type: 'river cruise', operator: 'Viking <b>River</b>' });
