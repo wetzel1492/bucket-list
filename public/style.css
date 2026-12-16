@@ -114,3 +114,6 @@ a.card.has-thumb{display:flex;gap:12px;align-items:center}
 details.more{margin:4px 0 12px}
 details.more summary{cursor:pointer;color:var(--muted,#666);padding:6px 0}
 details.more[open] summary{margin-bottom:6px}
+
+.welcome-tip{border-left:4px solid var(--teal)}
+.welcome-tip ol{padding-left:20px;margin:8px 0}

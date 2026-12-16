@@ -196,3 +196,16 @@ test('Invite a friend page: Your groups sits right under Make an invite link', a
     assert.deepEqual([...order].sort((a, b) => a - b), order);
   } finally { await s.close(); }
 });
+
+test('new members see the Home Screen card until they tap Got it', async () => {
+  const s = await start();
+  try {
+    const rick = await setupOwner(s.base);
+    const { client: dana } = await joinAs(s.base, rick, 'Dana');
+    assert.ok((await dana.get('/')).text.includes('Put My Bucket List on your Home Screen'));
+    assert.equal((await dana.act('/home-tip/done', {})).status, 303);
+    assert.ok(!(await dana.get('/')).text.includes('Put My Bucket List on your Home Screen'));
+    assert.ok((await rick.get('/')).text.includes('Put My Bucket List on your Home Screen'));   // each person dismisses their own
+    assert.ok((await dana.get('/settings')).text.includes('Put the app on your Home Screen'));   // steps stay in settings
+  } finally { await s.close(); }
+});

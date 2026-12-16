@@ -40,6 +40,15 @@
     syncOp();
   }
 
+  // Opened from the Home Screen: the "Put it on your Home Screen" card has done its job, so hide it for good.
+  var tipForm = document.getElementById('home-tip-form');
+  var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (tipForm && standalone) {
+    var tip = document.getElementById('home-tip');
+    if (tip) tip.hidden = true;
+    try { fetch(tipForm.action, { method: 'POST', body: new URLSearchParams(new FormData(tipForm)), credentials: 'same-origin' }); } catch (e) { /* the button still works */ }
+  }
+
   // Changing the "Whose list" menu shows that list right away.
   document.addEventListener('change', function (e) {
     var t = e.target;
