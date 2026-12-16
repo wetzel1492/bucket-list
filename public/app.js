@@ -12,6 +12,21 @@
   });
   syncStatus();
 
+  // Trip types that need a company or resort name show that field, labelled for the trip type.
+  var opField = document.getElementById('operator-field');
+  var tripSel = document.getElementById('trip_type');
+  if (opField && tripSel) {
+    var labels = {};
+    try { labels = JSON.parse(opField.getAttribute('data-labels') || '{}'); } catch (e) { labels = {}; }
+    var syncOp = function () {
+      var l = labels[tripSel.value];
+      opField.hidden = !l;
+      if (l) document.getElementById('operator-label').textContent = l + ' (required)';
+    };
+    tripSel.addEventListener('change', syncOp);
+    syncOp();
+  }
+
   // Changing the "Whose list" menu shows that list right away.
   document.addEventListener('change', function (e) {
     var t = e.target;
