@@ -117,3 +117,9 @@ details.more[open] summary{margin-bottom:6px}
 
 .welcome-tip{border-left:4px solid var(--teal)}
 .welcome-tip ol{padding-left:20px;margin:8px 0}
+
+details.been-toggle{padding-top:12px}
+details.been-toggle>summary{list-style:none;display:inline-block}
+details.been-toggle>summary::-webkit-details-marker{display:none}
+details.been-toggle:not([open]){background:none;border:0;box-shadow:none;padding:0}
+details.been-toggle[open]>summary{margin-bottom:8px}
