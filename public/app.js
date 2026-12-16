@@ -118,7 +118,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(done, fallback);
       else fallback();
     } else if (navigator.share) {
-      navigator.share({ title: 'Join my Bucket List', text: 'Here is your private invite link:', url: input.value }).catch(function () {});
+      navigator.share({ title: t.getAttribute('data-share-title') || 'Join my Bucket List', text: t.getAttribute('data-share-text') || 'Here is your private invite link:', url: input.value }).catch(function () {});
     }
   });
 })();
