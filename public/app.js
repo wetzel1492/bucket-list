@@ -2,10 +2,16 @@
   'use strict';
   // Show the "Been there" fields only when that status is chosen.
   var been = document.getElementById('been-fields');
+  var when = document.getElementById('when-field');
   function syncStatus() {
-    if (!been) return;
     var checked = document.querySelector('input.js-status:checked');
-    been.hidden = !(checked && checked.value === 'been');
+    var s = checked ? checked.value : 'want';
+    if (been) been.hidden = s !== 'been';
+    if (when) {
+      when.hidden = s === 'want';
+      var legend = document.getElementById('when-legend');
+      if (legend) legend.textContent = (s === 'going' ? 'When are you going?' : 'When did you go?') + ' (optional)';
+    }
   }
   document.addEventListener('change', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('js-status')) syncStatus();

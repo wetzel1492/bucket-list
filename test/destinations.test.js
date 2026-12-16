@@ -127,3 +127,62 @@ test('the company shows on pages and travels with add to my list and suggestions
     assert.ok(!(await dana.get('/d/' + id)).text.includes('Viking'));
   } finally { await s.close(); }
 });
+
+test('Going: a planned trip with an optional month and year, which may be in the future', async () => {
+  // validation
+  const going = parseDestination({ name: 'Alaska', status: 'going', visited_month: '7', visited_year: String(new Date().getUTCFullYear() + 1), stars: '5', days: '9' });
+  assert.ok(going.ok);
+  assert.equal(going.values.status, 'going');
+  assert.equal(going.values.stars, null);                     // no rating before you have been
+  assert.equal(going.values.days, null);
+  assert.ok(going.values.visited_on.endsWith('-07-01'));
+  assert.ok(parseDestination({ name: 'x', status: 'going' }).ok);                                        // the month is optional
+  assert.ok(!parseDestination({ name: 'x', status: 'going', visited_month: '7' }).ok);                   // both or neither
+  assert.ok(!parseDestination({ name: 'x', status: 'going', visited_month: '1', visited_year: '2099' }).ok);   // too far away
+  assert.ok(!parseDestination({ name: 'x', status: 'been', stars: '4', visited_month: '1', visited_year: String(new Date().getUTCFullYear() + 1) }).ok);   // Been there cannot be future
+  assert.equal(parseDestination({ name: 'x', status: 'want', visited_month: '7', visited_year: '2030' }).values.visited_on, null);
+  assert.ok(!parseDestination({ name: 'x', status: 'soon' }).ok);
+
+  const s = await start();
+  try {
+    const rick = await setupOwner(s.base);
+    const { client: dana } = await joinAs(s.base, rick, 'Dana');
+    const yr = new Date().getUTCFullYear() + 1;
+    const id = await addDestination(rick, { name: 'Alaska', country: 'USA', status: 'going', visited_month: '7', visited_year: String(yr), trip_type: 'ocean cruise', operator: 'Holland America' });
+    const page = (await rick.get('/d/' + id)).text;
+    assert.ok(page.includes('Going') && page.includes('July ' + yr) && page.includes('Holland America'));
+    assert.ok(!page.includes('Did you like it?'));
+    const list = (await rick.get('/list')).text;
+    assert.ok(list.includes('Going') && list.includes('July ' + yr));
+    assert.ok(list.includes('href="/list?status=going"'));
+    await addDestination(rick, WANT('Lisbon'));
+    assert.ok((await rick.get('/list?status=going')).text.includes('Alaska'));
+    assert.ok(!(await rick.get('/list?status=going')).text.includes('Lisbon'));
+    assert.ok(!(await rick.get('/list?status=want')).text.includes('Alaska'));
+    // edit form: Going is selected and the month is kept
+    const edit = (await rick.get('/d/' + id + '/edit')).text;
+    assert.ok(/value="going"[^>]*checked/.test(edit) || /checked[^>]*value="going"/.test(edit));
+    assert.ok(edit.includes('When are you going?'));
+    // friends see it in My circle, with its own filter and wording
+    const circle = (await dana.get('/circle')).text;
+    assert.ok(circle.includes('is going') && circle.includes('status=going'));
+    assert.ok((await dana.get('/circle?status=going')).text.includes('Alaska'));
+    assert.ok(!(await dana.get('/circle?status=going')).text.includes('Lisbon'));
+    // later: mark it as been there
+    const r = await rick.act('/d/' + id + '/edit', { name: 'Alaska', country: 'USA', status: 'been', stars: '5', visited_month: '7', visited_year: String(new Date().getUTCFullYear() - 1), trip_type: 'ocean cruise', operator: 'Holland America' });
+    assert.equal(r.status, 303);
+    assert.ok((await rick.get('/d/' + id)).text.includes('Been there'));
+  } finally { await s.close(); }
+});
+
+test('Invite a friend page: Your groups sits right under Make an invite link', async () => {
+  const s = await start();
+  try {
+    const rick = await setupOwner(s.base);
+    await rick.act('/people/invite', {});
+    const page = (await rick.get('/people')).text;
+    const order = ['Make an invite link', 'Your groups', 'Waiting to be used', 'People you invited', 'Who invited you'].map((h) => page.indexOf('<h2>' + h + '</h2>'));
+    assert.ok(order.every((i) => i > 0), JSON.stringify(order));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+  } finally { await s.close(); }
+});

@@ -108,3 +108,5 @@ a.card.has-thumb{display:flex;gap:12px;align-items:center}
 .viewer-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .viewer img{display:block;width:100%;max-height:75vh;object-fit:contain;border-radius:10px;background:var(--line)}
 .viewer-nav{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}
+
+.tag.going{background:#e3ecf7;color:#1c4a7a}
