@@ -21,7 +21,7 @@ Not yet: My circle, groups, comments, photos, recommendations, Get ideas, travel
 - Free tier: the app sleeps after 15 minutes and wakes in about a minute; the free database expires after 30 days. Use sample data only.
 - Photos arrive in a later stage, together with the paid setup (persistent storage).
 - Setup works only while no account exists, and only with the setup code.
-- To get a friend back in after they lose their phone, send them a new invite link.
+- To get a friend back in after they lose their phone, use Sign-in link next to their name on Invite a friend (a new invite would start an empty list). To add a second device yourself, use Profile and settings → Add another device.
 - Optional later: set `PUBLIC_URL` (for example https://MyBucketList.RickWetzel.online) so invite links use your own address.
 
 ## Run it on your own computer

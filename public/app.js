@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  var syncOp = null;
   // Show the "Been there" fields only when that status is chosen.
   var been = document.getElementById('been-fields');
   var when = document.getElementById('when-field');
@@ -7,6 +8,10 @@
     var checked = document.querySelector('input.js-status:checked');
     var s = checked ? checked.value : 'want';
     if (been) been.hidden = s !== 'been';
+    // City and country stay tucked away for "Want to go" and open for trips you're taking or took.
+    var more = document.getElementById('more-details');
+    if (more && s !== 'want') more.open = true;
+    if (typeof syncOp === 'function') syncOp();
     if (when) {
       when.hidden = s === 'want';
       var legend = document.getElementById('when-legend');
@@ -24,13 +29,24 @@
   if (opField && tripSel) {
     var labels = {};
     try { labels = JSON.parse(opField.getAttribute('data-labels') || '{}'); } catch (e) { labels = {}; }
-    var syncOp = function () {
+    syncOp = function () {
       var l = labels[tripSel.value];
+      var checked = document.querySelector('input.js-status:checked');
+      var want = !checked || checked.value === 'want';
       opField.hidden = !l;
-      if (l) document.getElementById('operator-label').textContent = l + ' (required)';
+      if (l) document.getElementById('operator-label').textContent = l + (want ? ' (optional)' : ' (required)');
     };
     tripSel.addEventListener('change', syncOp);
     syncOp();
+  }
+
+  // Opened from the Home Screen: the "Put it on your Home Screen" card has done its job, so hide it for good.
+  var tipForm = document.getElementById('home-tip-form');
+  var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (tipForm && standalone) {
+    var tip = document.getElementById('home-tip');
+    if (tip) tip.hidden = true;
+    try { fetch(tipForm.action, { method: 'POST', body: new URLSearchParams(new FormData(tipForm)), credentials: 'same-origin' }); } catch (e) { /* the button still works */ }
   }
 
   // Changing the "Whose list" menu shows that list right away.
@@ -102,7 +118,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(done, fallback);
       else fallback();
     } else if (navigator.share) {
-      navigator.share({ title: 'Join my Bucket List', text: 'Here is your private invite link:', url: input.value }).catch(function () {});
+      navigator.share({ title: t.getAttribute('data-share-title') || 'Join my Bucket List', text: t.getAttribute('data-share-text') || 'Here is your private invite link:', url: input.value }).catch(function () {});
     }
   });
 })();
