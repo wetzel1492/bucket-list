@@ -30,7 +30,7 @@ a.card:hover,a.card:focus-visible{border-color:var(--teal)}
 .btn.small{padding:4px 12px;min-height:36px;font-size:14px}
 .btn[hidden]{display:none}
 label{display:block;font-weight:600;margin:12px 0 4px}
-input[type=text],input:not([type]),input[type=date],input[type=password],select,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input[type=text],input:not([type]),input[type=date],input[type=password],input[type=email],select,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
 input[readonly]{background:#F4F1EA}
 textarea{min-height:96px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -125,3 +125,6 @@ details.been-toggle:not([open]){background:none;border:0;box-shadow:none;padding
 details.been-toggle[open]>summary{margin-bottom:8px}
 
 .entry .entry-links{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+
+label.check{display:flex;gap:10px;align-items:center;font-weight:500;margin:12px 0}
+label.check input{width:22px;height:22px}

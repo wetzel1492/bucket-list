@@ -1,0 +1,23 @@
+# Sends the weekly My Bucket List email every Sunday at about 9 a.m. Eastern.
+# It needs two repository secrets (GitHub: Settings > Secrets and variables > Actions):
+#   APP_URL      the app's address, for example https://mybucketlist.rickwetzel.online
+#   CRON_SECRET  the same long random value as CRON_SECRET in Render
+name: Weekly email
+on:
+  schedule:
+    - cron: '0 14 * * 0'
+  workflow_dispatch: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the app to send this week's email
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # The free Render plan sleeps, so wake the app first and give it time to start.
+          curl -sS --max-time 120 -o /dev/null "$APP_URL/" || true
+          curl -fsS --max-time 180 --retry 3 --retry-delay 20 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/tasks/weekly-email"
+          echo

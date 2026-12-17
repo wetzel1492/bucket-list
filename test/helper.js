@@ -15,7 +15,7 @@ async function getDb() {
 async function start(opts = {}) {
   const db = await getDb();
   await db.query('TRUNCATE users, sessions, invites, destinations CASCADE');
-  const app = createApp({ db, secret: 'test-secret-0123456789', setupCode: SETUP, publicUrl: '', secureCookies: false, uploadDir: opts.uploadDir, ideas: opts.ideas });
+  const app = createApp({ db, secret: 'test-secret-0123456789', setupCode: SETUP, publicUrl: '', secureCookies: false, uploadDir: opts.uploadDir, ideas: opts.ideas, mailer: opts.mailer, cronSecret: opts.cronSecret });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.address().port}`;
   return { db, base, close: () => new Promise((r) => app.close(r)) };

@@ -59,3 +59,17 @@ Optional settings:
 One tap of Get ideas (or Show me different ideas) = one request = one Claude call returning about five places. Failed or empty requests do not count.
 Claude is sent only the requester's own list (names, countries, status, stars, trip length, cost, trip type) and what they typed. Never notes, photos, or other people's lists.
 The owner sees usage and estimated cost under Settings, Ideas usage.
+
+
+## Weekly email
+
+Each person can turn on a weekly note in Profile and settings (they enter their own email). It lists new destinations on friends' lists and friends' comments, ratings and photos on their own list. Nothing is sent in a quiet week.
+
+Setup, once:
+1. Make a free account at resend.com, add the domain rickwetzel.online, and add the DNS records it shows at GoDaddy. Wait until Resend says the domain is verified.
+2. In Resend, create an API key.
+3. In Render, add environment variables: RESEND_API_KEY (the key), MAIL_FROM (for example `My Bucket List <weekly@rickwetzel.online>`), and CRON_SECRET (a long random value, at least 16 characters).
+4. In GitHub, Settings > Secrets and variables > Actions, add APP_URL (the app's address) and CRON_SECRET (the same value as in Render).
+5. To test, open the Actions tab, pick "Weekly email" and click "Run workflow". It runs on its own every Sunday at about 9 a.m. Eastern.
+
+GitHub pauses scheduled workflows in a repository with no activity for 60 days; it emails you, and one click turns it back on.
