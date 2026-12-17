@@ -42,3 +42,20 @@ Photos are stored in the folder named by the `UPLOAD_DIR` setting. If it is not 
 To turn photos on in Render: upgrade the web service to a paid plan, add a Disk (mount path `/var/data`), and add the setting `UPLOAD_DIR` = `/var/data/uploads`.
 Pictures are shrunk on the phone before upload (longest side 1600 pixels), which also removes where they were taken. Limit: 10 per destination.
 "Suggest to a friend" sends only the name, place and trip type. The other person decides whether to add it.
+
+## Stage 4: Get ideas with Claude
+
+Turn it on by adding one setting in Render (Environment): `ANTHROPIC_API_KEY` (create the key in the Anthropic Console; never put it in code or GitHub).
+Optional settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `IDEAS_PER_PERSON_PER_DAY` | 3 | Idea requests each person gets per day |
+| `IDEAS_DAILY_CAP` | 10 | Idea requests for the whole group per day |
+| `IDEAS_MODEL` | claude-sonnet-5-5 | Model used (try `claude-haiku-5-5` to compare) |
+| `IDEAS_TIMEZONE` | America/New_York | Decides when "a day" resets (midnight) |
+| `IDEAS_PRICE_IN` / `IDEAS_PRICE_OUT` | 3 / 15 | Dollars per million tokens, used only for the cost estimate |
+
+One tap of Get ideas (or Show me different ideas) = one request = one Claude call returning about five places. Failed or empty requests do not count.
+Claude is sent only the requester's own list (names, countries, status, stars, trip length, cost, trip type) and what they typed. Never notes, photos, or other people's lists.
+The owner sees usage and estimated cost under Settings, Ideas usage.

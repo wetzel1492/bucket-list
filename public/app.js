@@ -122,3 +122,16 @@
     }
   });
 })();
+
+// Forms that call Claude take a few seconds: show that something is happening and ignore a second tap.
+(function () {
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    var msg = f.getAttribute && f.getAttribute('data-busy');
+    if (!msg) return;
+    if (f.getAttribute('data-sent')) { e.preventDefault(); return; }
+    f.setAttribute('data-sent', '1');
+    var b = f.querySelector('button[type=submit]');
+    if (b) { b.textContent = msg; b.disabled = true; }
+  });
+})();
