@@ -46,6 +46,9 @@ test('Get ideas: one request returns a batch, sends only the list (not notes), a
   const body = log[0].body;
   assert.equal(log[0].init.headers['x-api-key'], 'sk-test-key');
   assert.equal(body.model, 'claude-sonnet-5-5');
+  assert.equal(body.tool_choice, undefined);   // Sonnet 5.5 rejects forced tool choice with a 400
+  assert.equal(body.temperature, undefined);
+  assert.equal(body.thinking, undefined);
   const sent = JSON.stringify(body);
   assert.match(sent, /Lisbon/);
   assert.match(sent, /sunny and relaxed/);
