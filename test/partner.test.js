@@ -40,6 +40,7 @@ test('travel partners share one merged list and can both change it', async () =>
       const list = (await c.get('/list')).text;
       assert.equal(destIds(list).length, 3, 'Italy once, Alaska, Peru');
       assert.ok(list.includes('Alaska') && list.includes('Peru') && list.includes('Shared with'));
+      assert.ok(list.includes('<h1>Rick &amp; Maggie’s list</h1>') || list.includes('<h1>Rick & Maggie’s list</h1>'), 'shared list title');
     }
     const italy = (await rick.get('/d/' + rItaly)).text;
     assert.ok(italy.includes('Been there') && italy.includes('Amalfi') && italy.includes('Rome!'), 'further-along status wins, notes combined');
@@ -79,6 +80,7 @@ test('stopping sharing gives each person back what they added', async () => {
     assert.ok(r.includes('Italy') && r.includes('Alaska') && !r.includes('Peru') && !r.includes('Japan'));
     assert.ok(m.includes('Italy') && m.includes('Peru') && m.includes('Japan') && !m.includes('Alaska'));
     assert.ok(!r.includes('Shared with') && !m.includes('Shared with'));
+    assert.ok(r.includes('<h1>My list</h1>') && m.includes('<h1>My list</h1>'));
   } finally { await s.close(); }
 });
 
