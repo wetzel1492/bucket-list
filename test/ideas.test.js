@@ -122,3 +122,39 @@ test('Get ideas: results are private to the requester; usage page is owner-only'
   assert.doesNotMatch((await sam.get('/settings')).text, /Ideas usage/);
   await s.close();
 });
+
+test('Saved ideas: save a whole set without adding to the list, shared with a travel partner, and removable', async () => {
+  const { s, owner: rick } = await boot({ perPerson: 5, dailyCap: 10 });
+  try {
+    const { client: maggie } = await joinAs(s.base, rick, 'Maggie');
+    const { client: dana } = await joinAs(s.base, rick, 'Dana');
+    // Link Rick and Maggie.
+    const mid = /<option value="([0-9a-f-]{36})">Maggie</.exec((await rick.get('/settings')).text)[1];
+    await rick.act('/partner/ask', { user_id: mid });
+    const from = /action="\/partner\/accept\/([0-9a-f-]{36})"/.exec((await maggie.get('/')).text)[1];
+    await maggie.act('/partner/accept/' + from);
+
+    const set = (await rick.act('/ideas', { prompt: 'beaches' })).location;
+    assert.match((await rick.get(set)).text, /Save these ideas/);
+    assert.equal((await maggie.get(set)).status, 404, 'not shared until saved');
+    const sv = await rick.act(set + '/save');
+    assert.equal(sv.location, set + '?saved=1');
+    assert.match((await rick.get(sv.location)).text, /✓ Saved/);
+    assert.ok(!(await rick.get('/list')).text.includes('Amalfi Coast'), 'nothing added to the list');
+    // Maggie sees it under Saved ideas and can open it and add from it.
+    const mi = (await maggie.get('/ideas')).text;
+    assert.match(mi, /Saved ideas/);
+    assert.match(mi, /beaches/);
+    assert.match((await maggie.get(set)).text, /Rick asked Claude/);
+    await maggie.act(set + '/add', { i: '0' });
+    assert.ok((await rick.get('/list')).text.includes('Amalfi Coast'));
+    // A friend who isn't the partner can't see it.
+    assert.equal((await dana.get(set)).status, 404);
+    assert.doesNotMatch((await dana.get('/ideas')).text, /beaches/);
+    // Remove from saved.
+    assert.equal((await maggie.act(set + '/unsave')).location, '/ideas?removed=1');
+    assert.doesNotMatch((await rick.get('/ideas')).text, /Saved ideas/);
+    assert.equal((await maggie.get(set)).status, 404);
+    assert.equal((await rick.get(set)).status, 200, 'still in Rick’s recent ideas');
+  } finally { await s.close(); }
+});
