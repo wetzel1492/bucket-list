@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const { createPgDb, migrate } = require('./lib/db');
 const { createApp } = require('./lib/app');
+const { createIdeas } = require('./lib/ideas');
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -15,8 +16,14 @@ async function main() {
   await migrate(db);
   const setupCode = process.env.SETUP_CODE || '';
   if (!setupCode) console.warn('SETUP_CODE is not set. First-time setup is disabled until you set it.');
+  const ideas = createIdeas({
+    apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.IDEAS_MODEL,
+    perPerson: process.env.IDEAS_PER_PERSON_PER_DAY, dailyCap: process.env.IDEAS_DAILY_CAP,
+    timezone: process.env.IDEAS_TIMEZONE, priceIn: process.env.IDEAS_PRICE_IN, priceOut: process.env.IDEAS_PRICE_OUT,
+  });
+  if (!ideas.enabled) console.warn('ANTHROPIC_API_KEY is not set, so Get ideas is off.');
   const publicUrl = process.env.PUBLIC_URL || '';
-  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '' });
+  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '', ideas });
   if (!process.env.UPLOAD_DIR) console.warn('UPLOAD_DIR is not set, so photo uploads are off. Set it to a persistent disk folder to turn them on.');
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log('Bucket List listening on ' + port));
