@@ -16,8 +16,8 @@ function claude(log) {
     return { ok: true, status: 200, json: async () => ({ content: [{ type: 'tool_use', name: 'travel_guide', input: GUIDE }], usage: { input_tokens: 300, output_tokens: 700 } }) };
   };
 }
-const wiki = (calls) => createWebPhotos({ fetchFn: async (url) => {
-  calls.push(url);
+const wiki = (calls) => createWebPhotos({ fetchFn: async (url, init) => {
+  calls.push({ url, ua: init.headers['user-agent'] });
   return { ok: true, status: 200, json: async () => ({ query: { pages: [
     { index: 2, title: 'File:Banff map.png', imageinfo: [{ mime: 'image/png', thumburl: 'https://upload.wikimedia.org/m.png', descriptionurl: 'https://commons.wikimedia.org/wiki/File:m' }] },
     { index: 1, title: 'File:Moraine Lake.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://upload.wikimedia.org/a.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:a', extmetadata: { Artist: { value: '<a href="x">Jane Doe</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] },
@@ -77,5 +77,29 @@ test('Tell me more: hidden when Claude is off, and refused past the daily limit'
     assert.equal(r.status, 429);
     assert.match(r.text, /used your 1 Claude requests/);
     assert.equal(log.length, 1);
+  } finally { await s.close(); }
+});
+
+test('photos: Wikimedia gets a proper app name, long searches fall back to shorter ones, and a guide without photos tries again later', async () => {
+  const seen = [];
+  let fail = true;
+  const webPhotos = createWebPhotos({ fetchFn: async (url, init) => {
+    const q = new URL(url).searchParams.get('gsrsearch');
+    seen.push({ q, ua: init.headers['user-agent'] });
+    if (fail) return { ok: false, status: 403, json: async () => ({}) };
+    if (q !== 'filetype:bitmap Banff') return { ok: true, status: 200, json: async () => ({ batchcomplete: true }) };
+    return { ok: true, status: 200, json: async () => ({ query: { pages: [{ index: 1, title: 'File:Lake.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://upload.wikimedia.org/l.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:l' }] }] } }) };
+  } });
+  const s = await start({ ideas: createIdeas({ apiKey: 'k', fetchFn: claude([]) }), webPhotos });
+  try {
+    const rick = await setupOwner(s.base);
+    const loc = (await rick.act('/guide', { name: 'Banff', city: 'Lake Louise', country: 'Canada' })).location;
+    assert.match(seen[0].ua, /MyBucketList\/1\.0 \(https:\/\/github\.com\/wetzel1492\/bucket-list/);
+    assert.deepEqual(seen.map((x) => x.q), ['filetype:bitmap Banff Lake Louise Canada', 'filetype:bitmap Banff Canada', 'filetype:bitmap Banff']);
+    assert.doesNotMatch((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/, 'just checked, so no retry yet');
+    // Six hours later Wikimedia answers: the guide picks up photos when someone opens it.
+    fail = false;
+    await s.db.query("UPDATE guides SET photos_checked_at = now() - interval '7 hours'");
+    assert.match((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/);
   } finally { await s.close(); }
 });
