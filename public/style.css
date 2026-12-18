@@ -137,3 +137,6 @@ label.check input{width:22px;height:22px}
 .guide-list{padding-left:20px;margin:6px 0 12px}
 .guide-list li{margin:0 0 8px}
 form.inline{display:inline}
+
+.profile-link{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:1px solid var(--line);border-radius:999px;background:#fff;color:inherit;font-weight:600;text-decoration:none;min-height:44px}
+.profile-link .avatar{width:32px;height:32px;font-size:15px}
