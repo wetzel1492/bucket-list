@@ -27,7 +27,7 @@ test('weekly email: only people who turned it on, only with something new, and o
     assert.match((await rick.get('/settings')).text, /value="rick@example.com"/);
     await dana.act('/settings/email', { email: 'dana@example.com' });  // saved but not turned on
     const italy = await addDestination(rick, { name: 'Italy', status: 'want' });
-    await addDestination(dana, { name: 'Tokyo', country: 'Japan', status: 'been', stars: '5' });
+    await addDestination(dana, { name: 'Tokyo', country: 'Japan', status: 'been', stars: '5', notes: 'Tsukiji outer market, teamLab, day trip to Nikko' });
     await addDestination(ed, { name: 'SECRET-ED-PLACE', status: 'want' });
     await dana.act('/d/' + italy + '/comment', { body: 'Go in May' });
 
@@ -41,6 +41,8 @@ test('weekly email: only people who turned it on, only with something new, and o
     assert.match(m.subject, /1 new destination/);
     assert.match(m.text, /Tokyo, Japan: Dana has been there/);
     assert.match(m.text, /Dana on Italy: "Go in May"/);
+    assert.match(m.text, /Highlights & Attractions: Tsukiji outer market, teamLab, day trip to Nikko/);
+    assert.match(m.html, /Highlights &amp; Attractions:<\/strong> Tsukiji/);
     assert.doesNotMatch(m.text + m.html, /SECRET-ED-PLACE/, 'friends of friends stay hidden');
     assert.match(m.headers['List-Unsubscribe'], /\/email\/off\//);
 
