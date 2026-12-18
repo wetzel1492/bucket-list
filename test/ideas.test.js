@@ -158,3 +158,14 @@ test('Saved ideas: save a whole set without adding to the list, shared with a tr
     assert.equal((await rick.get(set)).status, 200, 'still in Rick’s recent ideas');
   } finally { await s.close(); }
 });
+
+test('new idea requests skip places Claude already suggested to this list', async () => {
+  const { s, owner, log } = await boot({ perPerson: 5, dailyCap: 10 });
+  try {
+    await owner.act('/ideas', { prompt: '' });
+    await owner.act('/ideas', { prompt: 'beaches' });
+    const second = JSON.stringify(log[1].body.messages);
+    assert.match(second, /Already suggested \(do not repeat\): [^"]*Amalfi Coast/);
+    assert.match((await owner.get('/ideas')).text, /Claude’s suggestions/);
+  } finally { await s.close(); }
+});
