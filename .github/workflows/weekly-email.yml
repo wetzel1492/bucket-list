@@ -16,6 +16,7 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
+          APP_URL="${APP_URL%/}"   # a trailing slash would make the address end in //tasks
           # The free Render plan sleeps, so wake the app first and give it time to start.
           curl -sS --max-time 120 -o /dev/null "$APP_URL/" || true
           curl -fsS --max-time 180 --retry 3 --retry-delay 20 -X POST \
