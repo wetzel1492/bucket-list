@@ -95,11 +95,19 @@ test('photos: Wikimedia gets a proper app name, long searches fall back to short
     const rick = await setupOwner(s.base);
     const loc = (await rick.act('/guide', { name: 'Banff', city: 'Lake Louise', country: 'Canada' })).location;
     assert.match(seen[0].ua, /MyBucketList\/1\.0 \(https:\/\/github\.com\/wetzel1492\/bucket-list/);
-    assert.deepEqual(seen.map((x) => x.q), ['filetype:bitmap Banff Lake Louise Canada', 'filetype:bitmap Banff Canada', 'filetype:bitmap Banff']);
+    assert.deepEqual(seen.map((x) => x.q), ['filetype:bitmap Banff Lake Louise Canada', 'filetype:bitmap Banff Canada', 'filetype:bitmap Banff', 'filetype:bitmap Lake Louise Canada', 'filetype:bitmap Canada']);
     assert.doesNotMatch((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/, 'just checked, so no retry yet');
     // Six hours later Wikimedia answers: the guide picks up photos when someone opens it.
     fail = false;
     await s.db.query("UPDATE guides SET photos_checked_at = now() - interval '7 hours'");
     assert.match((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/);
   } finally { await s.close(); }
+});
+
+test('photos: a trip-style name falls back to its first words, then the place', async () => {
+  const seen = [];
+  const webPhotos = createWebPhotos({ fetchFn: async (url) => { seen.push(new URL(url).searchParams.get('gsrsearch')); return { ok: true, status: 200, json: async () => ({ batchcomplete: true }) }; } });
+  assert.deepEqual(await webPhotos.find({ name: 'Ireland Castles and Coastal Highlights', city: '', country: 'Ireland' }), []);
+  assert.deepEqual(seen, ['filetype:bitmap Ireland Castles and Coastal Highlights Ireland', 'filetype:bitmap Ireland Castles and Coastal Highlights',
+    'filetype:bitmap Ireland Castles', 'filetype:bitmap Ireland']);
 });
