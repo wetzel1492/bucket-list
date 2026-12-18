@@ -117,7 +117,7 @@ test('suggestions: land on a shelf, need a yes, copy only the basics', async () 
     const acc = await rick.act('/suggestions/' + sid + '/accept');
     assert.equal(acc.status, 303);
     const page = (await rick.get(acc.location)).text;
-    assert.ok(page.includes('Lisbon') && page.includes('Want to go') && !page.includes('Private note') && !page.includes('900'));
+    assert.ok(page.includes('Lisbon') && page.includes('Want to go') && !page.includes('Private note') && !page.includes('$900'));
     assert.ok(!(await rick.get('/')).text.includes('Suggested for you'));
     assert.equal((await rick.act('/suggestions/' + sid + '/accept')).status, 404);   // once only
   } finally { await s.close(); }

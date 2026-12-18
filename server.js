@@ -4,6 +4,7 @@ const { createPgDb, migrate } = require('./lib/db');
 const { createApp } = require('./lib/app');
 const { createIdeas } = require('./lib/ideas');
 const { createMailer } = require('./lib/mailer');
+const { createWebPhotos } = require('./lib/webphotos');
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -27,7 +28,7 @@ async function main() {
   if (!mailer.enabled) console.warn('RESEND_API_KEY or MAIL_FROM is not set, so the weekly email is off.');
   const cronSecret = process.env.CRON_SECRET || '';
   const publicUrl = process.env.PUBLIC_URL || '';
-  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '', ideas, mailer, cronSecret });
+  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '', ideas, mailer, cronSecret, webPhotos: createWebPhotos({ userAgent: 'MyBucketList/1.0 (' + (publicUrl || 'private travel app') + ')' }) });
   if (!process.env.UPLOAD_DIR) console.warn('UPLOAD_DIR is not set, so photo uploads are off. Set it to a persistent disk folder to turn them on.');
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log('Bucket List listening on ' + port));

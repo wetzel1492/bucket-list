@@ -128,3 +128,12 @@ details.been-toggle[open]>summary{margin-bottom:8px}
 
 label.check{display:flex;gap:10px;align-items:center;font-weight:500;margin:12px 0}
 label.check input{width:22px;height:22px}
+
+.guide-photos{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px -4px 16px;padding:0 4px 6px}
+.guide-photos figure{flex:0 0 82%;margin:0;scroll-snap-align:start}
+.guide-photos img{width:100%;height:220px;object-fit:cover;border-radius:12px;display:block;background:#eee}
+.guide-photos figcaption{font-size:12px;color:var(--muted,#666);margin-top:4px;line-height:1.3}
+.guide-photos figcaption a{color:inherit}
+.guide-list{padding-left:20px;margin:6px 0 12px}
+.guide-list li{margin:0 0 8px}
+form.inline{display:inline}
