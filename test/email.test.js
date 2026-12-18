@@ -89,3 +89,18 @@ test('weekly email is off without a key, and the task needs the secret', async (
     assert.equal((await fetch(s.base + '/tasks/weekly-email', { method: 'POST' })).status, 404);
   } finally { await s.close(); }
 });
+
+test('Home page: sign up for the weekly email in one step', async () => {
+  const { s } = await boot();
+  try {
+    const rick = await setupOwner(s.base);
+    assert.match((await rick.get('/')).text, /Sign me up/);
+    assert.equal((await rick.act('/settings/email', { email: 'nope', weekly: 'on', back: 'home' })).location, '/?email=bad');
+    assert.match((await rick.get('/?email=bad')).text, /full email address/);
+    assert.equal((await rick.act('/settings/email', { email: 'rick@example.com', weekly: 'on', back: 'home' })).location, '/?email=on');
+    const home = (await rick.get('/?email=on')).text;
+    assert.match(home, /signed up for the weekly email/);
+    assert.doesNotMatch(home, /Sign me up/);
+    assert.match((await rick.get('/settings')).text, /name="weekly" value="on" checked/);
+  } finally { await s.close(); }
+});
