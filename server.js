@@ -8,6 +8,12 @@ const { createWebPhotos } = require('./lib/webphotos');
 const { createPexels } = require('./lib/pexels');
 const { createPixabay } = require('./lib/pixabay');
 
+// A setting from Render: an environment variable, or a Render "Secret File" of the same name (kept in /etc/secrets).
+function setting(name) {
+  if (process.env[name]) return process.env[name].trim();
+  try { return require('fs').readFileSync('/etc/secrets/' + name, 'utf8').trim(); } catch (e) { return ''; }
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) { console.error('DATABASE_URL is not set. Add a database in Render, or set it for local testing.'); process.exit(1); }
@@ -30,7 +36,7 @@ async function main() {
   if (!mailer.enabled) console.warn('RESEND_API_KEY or MAIL_FROM is not set, so the weekly email is off.');
   const cronSecret = process.env.CRON_SECRET || '';
   const publicUrl = process.env.PUBLIC_URL || '';
-  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '', ideas, mailer, cronSecret, webPhotos: process.env.PIXABAY_API_KEY ? createPixabay({ apiKey: process.env.PIXABAY_API_KEY })
+  const app = createApp({ db, secret, setupCode, publicUrl, secureCookies: process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER), uploadDir: process.env.UPLOAD_DIR || '', ideas, mailer, cronSecret, webPhotos: setting('PIXABAY_API_KEY') ? createPixabay({ apiKey: setting('PIXABAY_API_KEY') })
     : process.env.PEXELS_API_KEY ? createPexels({ apiKey: process.env.PEXELS_API_KEY }) : createWebPhotos() });
   if (!process.env.UPLOAD_DIR) console.warn('UPLOAD_DIR is not set, so photo uploads are off. Set it to a persistent disk folder to turn them on.');
   const port = process.env.PORT || 3000;
