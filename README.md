@@ -77,4 +77,4 @@ GitHub pauses scheduled workflows in a repository with no activity for 60 days; 
 
 ## Photos for Tell me more
 
-With PEXELS_API_KEY set in Render, guide photos come from Pexels (free key from pexels.com/api), searched by the guide's highlights, with a caption and photographer credit. Without it, the app falls back to Wikimedia Commons. Guides saved with Wikimedia photos switch to Pexels the next time they're opened.
+With PIXABAY_API_KEY set in Render, guide photos come from Pixabay (free key from pixabay.com/api/docs), downloaded into the app's database as Pixabay requires, captioned and credited. With PEXELS_API_KEY instead, they come from Pexels (free key from pexels.com/api), searched by the guide's highlights, with a caption and photographer credit. Without it, the app falls back to Wikimedia Commons. Guides saved with Wikimedia photos switch to Pexels the next time they're opened.

@@ -97,9 +97,9 @@ test('photos: Wikimedia gets a proper app name, long searches fall back to short
     assert.match(seen[0].ua, /MyBucketList\/1\.0 \(https:\/\/github\.com\/wetzel1492\/bucket-list/);
     assert.deepEqual(seen.map((x) => x.q), ['filetype:bitmap Banff Lake Louise Canada', 'filetype:bitmap Banff Canada', 'filetype:bitmap Banff', 'filetype:bitmap Lake Louise Canada', 'filetype:bitmap Canada']);
     assert.doesNotMatch((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/, 'just checked, so no retry yet');
-    // Six hours later Wikimedia answers: the guide picks up photos when someone opens it.
+    // A day later Wikimedia answers: the guide picks up photos when someone opens it.
     fail = false;
-    await s.db.query("UPDATE guides SET photos_checked_at = now() - interval '7 hours'");
+    await s.db.query("UPDATE guides SET photos_checked_at = now() - interval '25 hours'");
     assert.match((await rick.get(loc)).text, /upload\.wikimedia\.org\/l\.jpg/);
   } finally { await s.close(); }
 });
@@ -143,5 +143,44 @@ test('Pexels: searches by the guide highlights, captions each photo, credits the
     const again = (await rick.get(loc)).text;
     assert.doesNotMatch(again, /ferris\.jpg/);
     assert.match(again, /images\.pexels\.com/);
+  } finally { await s.close(); }
+});
+
+const { createPixabay } = require('../lib/pixabay');
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]);
+function pixabayFake(seen) {
+  let n = 0;
+  return createPixabay({ apiKey: 'pb-key', fetchFn: async (url) => {
+    const u = new URL(url);
+    if (u.hostname === 'cdn.pixabay.com') { seen.push({ img: url }); return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.length) }; }
+    const q = u.searchParams.get('q');
+    seen.push({ q, key: u.searchParams.get('key') });
+    n++;
+    const tags = q.startsWith('Lake Louise') ? 'lake louise, canada, mountains' : 'mountain, sunrise, snow';
+    return { ok: true, status: 200, json: async () => ({ hits: [{ id: n, pageURL: 'https://pixabay.com/photos/x-' + n + '/', user: 'Kanenori', user_id: 4749850, tags,
+      webformatURL: 'https://cdn.pixabay.com/photo/2020/01/0' + n + '/x_640.jpg' }] }) };
+  } });
+}
+
+test('Pixabay: downloads its photos into the app, captions them, and credits Pixabay', async () => {
+  const seen = [];
+  const s = await start({ ideas: createIdeas({ apiKey: 'k', fetchFn: claude([]) }), webPhotos: pixabayFake(seen) });
+  try {
+    const rick = await setupOwner(s.base);
+    const loc = (await rick.act('/guide', { name: 'Banff National Park', country: 'Canada' })).location;
+    assert.equal(seen[0].key, 'pb-key');
+    assert.equal(seen[0].q, 'Lake Louise Canada');
+    assert.match(seen[1].img, /x_960\.jpg$/, 'asks for the 960px size');
+    const page = (await rick.get(loc)).text;
+    assert.doesNotMatch(page, /cdn\.pixabay\.com/, 'never shows Pixabay links directly');
+    const img = /src="(\/guide-photo\/[0-9a-f-]{36})"/.exec(page)[1];
+    assert.match(page, /class="cap">Lake Louise</, 'tags match the highlight, so it is the caption');
+    assert.match(page, /class="cap">Mountain, sunrise, snow</, 'otherwise the photo tags');
+    assert.match(page, /Photo: <a href="https:\/\/pixabay\.com\/users\/Kanenori-4749850\/"[^>]*>Kanenori<\/a> on <a href="https:\/\/pixabay\.com\/photos\/x-1\/"[^>]*>Pixabay<\/a>/);
+    const r = await fetch(s.base + img, { headers: { cookie: rick.cookie } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-type'), 'image/jpeg');
+    assert.equal(Buffer.from(await r.arrayBuffer()).length, JPEG.length);
+    assert.equal((await fetch(s.base + img)).status !== 200, true, 'signed-out people cannot load it');
   } finally { await s.close(); }
 });
