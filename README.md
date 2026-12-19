@@ -73,3 +73,8 @@ Setup, once:
 5. To test, open the Actions tab, pick "Weekly email" and click "Run workflow". It runs on its own every Sunday at about 9 a.m. Eastern.
 
 GitHub pauses scheduled workflows in a repository with no activity for 60 days; it emails you, and one click turns it back on.
+
+
+## Photos for Tell me more
+
+With PEXELS_API_KEY set in Render, guide photos come from Pexels (free key from pexels.com/api), searched by the guide's highlights, with a caption and photographer credit. Without it, the app falls back to Wikimedia Commons. Guides saved with Wikimedia photos switch to Pexels the next time they're opened.

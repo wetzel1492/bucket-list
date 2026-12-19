@@ -140,3 +140,6 @@ form.inline{display:inline}
 
 .profile-link{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border:1px solid var(--line);border-radius:999px;background:#fff;color:inherit;font-weight:600;text-decoration:none;min-height:44px}
 .profile-link .avatar{width:32px;height:32px;font-size:15px}
+
+.guide-photos figcaption .cap{display:block;color:var(--ink,#1f2a30);font-size:14px;line-height:1.35;margin-bottom:2px}
+.guide-photos figcaption .credit{display:block}

@@ -111,3 +111,37 @@ test('photos: a trip-style name falls back to its first words, then the place', 
   assert.deepEqual(seen, ['filetype:bitmap Ireland Castles and Coastal Highlights Ireland', 'filetype:bitmap Ireland Castles and Coastal Highlights',
     'filetype:bitmap Ireland Castles', 'filetype:bitmap Ireland']);
 });
+
+const { createPexels } = require('../lib/pexels');
+function pexelsFake(seen) {
+  let n = 0;
+  return createPexels({ apiKey: 'px-key', fetchFn: async (url, init) => {
+    const q = new URL(url).searchParams.get('query');
+    seen.push({ q, auth: init.headers.authorization });
+    n++;
+    if (/Ferris|nothing/.test(q)) return { ok: true, status: 200, json: async () => ({ photos: [] }) };
+    return { ok: true, status: 200, json: async () => ({ photos: [{ id: n, url: 'https://www.pexels.com/photo/' + n + '/', photographer: 'Aoife K', photographer_url: 'https://www.pexels.com/@aoife',
+      alt: 'Waves crashing below ' + q, src: { landscape: 'https://images.pexels.com/photos/' + n + '/l.jpeg' } }] }) };
+  } });
+}
+
+test('Pexels: searches by the guide highlights, captions each photo, credits the photographer, and replaces old Wikimedia photos', async () => {
+  const seen = [];
+  const webPhotos = pexelsFake(seen);
+  const s = await start({ ideas: createIdeas({ apiKey: 'k', fetchFn: claude([]) }), webPhotos });
+  try {
+    const rick = await setupOwner(s.base);
+    const loc = (await rick.act('/guide', { name: 'Banff National Park', country: 'Canada' })).location;
+    assert.equal(seen[0].auth, 'px-key');
+    assert.deepEqual(seen.slice(0, 3).map((x) => x.q), ['Lake Louise Canada', 'Moraine Lake Canada', 'Icefields Parkway Canada']);
+    const page = (await rick.get(loc)).text;
+    assert.match(page, /src="https:\/\/images\.pexels\.com\/photos\/1\/l\.jpeg"/);
+    assert.match(page, /class="cap">Waves crashing below Lake Louise Canada</);
+    assert.match(page, /Photo: <a href="https:\/\/www\.pexels\.com\/@aoife"[^>]*>Aoife K<\/a> on <a href="https:\/\/www\.pexels\.com\/photo\/1\/"/);
+    // A guide saved earlier with a Wikimedia photo gets Pexels photos the next time it's opened.
+    await s.db.query(`UPDATE guides SET photos = '[{"thumb":"https://upload.wikimedia.org/ferris.jpg","page":"https://commons.wikimedia.org/wiki/File:f","artist":"X"}]', photos_checked_at = NULL`);
+    const again = (await rick.get(loc)).text;
+    assert.doesNotMatch(again, /ferris\.jpg/);
+    assert.match(again, /images\.pexels\.com/);
+  } finally { await s.close(); }
+});
