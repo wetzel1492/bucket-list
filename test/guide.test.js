@@ -152,13 +152,13 @@ function pixabayFake(seen) {
   let n = 0;
   return createPixabay({ apiKey: 'pb-key', fetchFn: async (url) => {
     const u = new URL(url);
-    if (u.hostname === 'cdn.pixabay.com') { seen.push({ img: url }); return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.length) }; }
+    if (u.hostname === 'cdn.pixabay.com') { seen.push({ img: url }); if (/_1280/.test(url)) return { ok: false, status: 400 }; return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.length) }; }
     const q = u.searchParams.get('q');
     seen.push({ q, key: u.searchParams.get('key') });
     n++;
     const tags = q.startsWith('Lake Louise') ? 'lake louise, canada, mountains' : 'mountain, sunrise, snow';
     return { ok: true, status: 200, json: async () => ({ hits: [{ id: n, pageURL: 'https://pixabay.com/photos/x-' + n + '/', user: 'Kanenori', user_id: 4749850, tags,
-      webformatURL: 'https://cdn.pixabay.com/photo/2020/01/0' + n + '/x_640.jpg' }] }) };
+      webformatURL: 'https://cdn.pixabay.com/photo/2020/01/0' + n + '/x_640.jpg', largeImageURL: 'https://cdn.pixabay.com/photo/2020/01/0' + n + '/x_1280.jpg' }] }) };
   } });
 }
 
@@ -170,7 +170,8 @@ test('Pixabay: downloads its photos into the app, captions them, and credits Pix
     const loc = (await rick.act('/guide', { name: 'Banff National Park', country: 'Canada' })).location;
     assert.equal(seen[0].key, 'pb-key');
     assert.equal(seen[0].q, 'Lake Louise Canada');
-    assert.match(seen[1].img, /x_960\.jpg$/, 'asks for the 960px size');
+    assert.match(seen[1].img, /x_1280\.jpg$/, 'tries the large link first, unchanged');
+    assert.match(seen[2].img, /x_640\.jpg$/, 'then the 640px link when the large one fails');
     const page = (await rick.get(loc)).text;
     assert.doesNotMatch(page, /cdn\.pixabay\.com/, 'never shows Pixabay links directly');
     const img = /src="(\/guide-photo\/[0-9a-f-]{36})"/.exec(page)[1];
