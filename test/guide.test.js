@@ -185,3 +185,21 @@ test('Pixabay: downloads its photos into the app, captions them, and credits Pix
     assert.equal((await fetch(s.base + img)).status !== 200, true, 'signed-out people cannot load it');
   } finally { await s.close(); }
 });
+
+test('Tell me more: Add to my list from the guide page, once', async () => {
+  const s = await start({ ideas: createIdeas({ apiKey: 'k', fetchFn: claude([]) }) });
+  try {
+    const rick = await setupOwner(s.base);
+    const loc = (await rick.act('/guide', { name: 'Banff National Park', country: 'Canada' })).location;
+    assert.match((await rick.get(loc)).text, /Add to my list/);
+    const r = await rick.act(loc + '/add');
+    assert.match(r.location, /^\/d\/[0-9a-f-]{36}$/);
+    const d = (await rick.get(r.location)).text;
+    assert.match(d, /Banff National Park/);
+    assert.match(d, /From Tell me more: Lake Louise; Moraine Lake; Icefields Parkway\./);
+    const again = (await rick.get(loc)).text;
+    assert.match(again, /✓ On your list/);
+    assert.doesNotMatch(again, /Add to my list/);
+    assert.equal((await rick.act(loc + '/add')).location, r.location, 'no duplicate');
+  } finally { await s.close(); }
+});
