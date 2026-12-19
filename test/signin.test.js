@@ -48,3 +48,16 @@ test('an inviter can make a sign-in link only for people they invited', async ()
     assert.ok((await new Client(s.base).post('/signin/' + 'x'.repeat(43), {})).text.includes('expired'));
   } finally { await s.close(); }
 });
+
+test('invite links can carry a name: shown while waiting, and filled in on the join page', async () => {
+  const s = await start();
+  try {
+    const rick = await setupOwner(s.base);
+    const made = await rick.act('/people/invite', { for_name: 'Leigh' });
+    assert.match(made.text, /Invite link for Leigh/);
+    const url = /value="([^"]*\/join\/[^"]+)"/.exec(made.text)[1];
+    assert.match((await rick.get('/people')).text, /For Leigh/);
+    const friend = new Client(s.base);
+    assert.match((await friend.get(new URL(url).pathname)).text, /id="name"[^>]*value="Leigh"/);
+  } finally { await s.close(); }
+});
